@@ -8,5 +8,6 @@ A small dungeon adventure showing ready-to-use interface objects: choose a hero,
 - **Missions dialog** (M): rewards to claim.
 - **Pause dialog** (Escape, P or Start): the game stops; "Main menu" goes back to the heroes.
 - **Floating texts**: "+1" when a coin is collected.
+- **Objective marker**: it shows the key, then the chest, with the distance from the hero.
 
 Characters and dungeon by 0x72 (16x16 Dungeon Tileset, CC0). Interface by tiopalada (Tiny RPG - Mana Soul GUI, CC0).
