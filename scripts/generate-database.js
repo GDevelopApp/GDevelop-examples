@@ -203,30 +203,46 @@ const sortedStartingPointConfigs = [
   {
     slug: 'starting-platformer',
     pixelArtSlug: 'starting-platformer-pixel',
-    title: 'Platformer',
+    title: 'Platformer Controls',
   },
   {
     slug: 'starting-top-down',
     pixelArtSlug: 'starting-top-down-pixel',
-    title: 'Top-down',
+    title: 'Top-down Controls',
   },
   {
     slug: 'starting-physics',
     pixelArtSlug: 'starting-physics-pixel',
-    title: 'Physics',
+    title: 'Physics Controls',
   },
-  { slug: 'starting-3D-platformer', title: '3D Platformer' },
-  { slug: 'starting-first-person', title: '3D First Person' },
-  { slug: 'starting-3d-driving', title: '3D Driving' },
+  { slug: 'starting-3D-platformer', title: '3D Platformer Controls' },
+  { slug: 'starting-first-person', title: '3D First Person Controls' },
+  { slug: 'starting-3d-driving', title: '3D Driving Controls' },
   {
     slug: 'starting-point-and-click',
     pixelArtSlug: 'starting-point-and-click-pixel',
-    title: 'Point and Click',
+    title: 'Point and Click Controls',
   },
 ];
 const sortedStartingPointSlugs = new Set(
   sortedStartingPointConfigs.map(({ slug }) => slug)
 );
+// Starting points that only set up the controls, without any game rules.
+const basicControlsStartingPointSlugs = new Set([
+  'starting-3d-driving',
+  'starting-3d-flight-sim',
+  'starting-3D-platformer',
+  'starting-card-game',
+  'starting-first-person',
+  'starting-physics',
+  'starting-physics-pixel',
+  'starting-platformer',
+  'starting-platformer-pixel',
+  'starting-point-and-click',
+  'starting-point-and-click-pixel',
+  'starting-top-down',
+  'starting-top-down-pixel',
+]);
 const sortedStartingPointPixelArtSlugs = new Set(
   sortedStartingPointConfigs
     .filter(({ pixelArtSlug }) => !!pixelArtSlug)
@@ -291,6 +307,9 @@ const getStaticTags = (exampleSlug) => {
 
   if (sortedStartingPointSlugs.has(exampleSlug))
     staticTags.push('Starting point');
+
+  if (basicControlsStartingPointSlugs.has(exampleSlug))
+    staticTags.push('Basic controls');
 
   return staticTags;
 };
