@@ -1,1 +1,1 @@
-game, advanced
+technical-demo, advanced

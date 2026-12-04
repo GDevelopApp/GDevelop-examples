@@ -44,6 +44,7 @@ The choices of the "Complexity" filter of the editor are the `complexities` list
 | `starter`          | Starters          |
 | `expanded-starter` | Expanded starters |
 | `game`             | Full games        |
+| `technical-demo`   | Technical demos   |
 
 An example can have one of these tags at most. An example in a `starting-` folder must have one: the build fails otherwise.
 

@@ -30,6 +30,7 @@ describe('filters.json post build checks', () => {
       { id: 'starter', label: 'Starters' },
       { id: 'expanded-starter', label: 'Expanded starters' },
       { id: 'full-game', label: 'Full games' },
+      { id: 'technical-demo', label: 'Technical demos' },
     ]);
   });
 });

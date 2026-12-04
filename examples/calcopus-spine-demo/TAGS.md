@@ -1,1 +1,1 @@
-game, expert
+technical-demo, expert

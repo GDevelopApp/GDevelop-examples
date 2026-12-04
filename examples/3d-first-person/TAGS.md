@@ -1,1 +1,1 @@
-game, simple
+technical-demo, simple
