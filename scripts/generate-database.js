@@ -243,6 +243,18 @@ const basicControlsStartingPointSlugs = new Set([
   'starting-top-down',
   'starting-top-down-pixel',
 ]);
+// The choices of the "Complexity" filter of the editor, in their order. An
+// example is given a complexity by the tag in its TAGS.md file.
+const complexities = [
+  { id: 'starter', label: 'Starters', tag: 'starter' },
+  {
+    id: 'expanded-starter',
+    label: 'Expanded starters',
+    tag: 'expanded-starter',
+  },
+  { id: 'full-game', label: 'Full games', tag: 'game' },
+];
+
 const sortedStartingPointPixelArtSlugs = new Set(
   sortedStartingPointConfigs
     .filter(({ pixelArtSlug }) => !!pixelArtSlug)
@@ -513,6 +525,33 @@ const extractExamples = async (
           ? 'expert'
           : undefined;
 
+        const exampleComplexities = complexities.filter(({ tag }) =>
+          fileWithMetadata.tags.includes(tag)
+        );
+        if (exampleComplexities.length > 1) {
+          errors.push(
+            new Error(
+              `${gameFolderPath} has more than one complexity tag in its TAGS.md file (${exampleComplexities
+                .map(({ tag }) => tag)
+                .join(', ')}).`
+            )
+          );
+          return null;
+        }
+        if (slug.startsWith('starting-') && exampleComplexities.length === 0) {
+          errors.push(
+            new Error(
+              `${gameFolderPath} is a starter: its TAGS.md file must contain one of these tags: ${complexities
+                .map(({ tag }) => tag)
+                .join(', ')}.`
+            )
+          );
+          return null;
+        }
+        const complexity = exampleComplexities[0]
+          ? exampleComplexities[0].id
+          : undefined;
+
         const authorIds = project.getAuthorIds().toJSArray();
 
         const resourceErrors = await checkProjectResourceFiles(
@@ -541,6 +580,7 @@ const extractExamples = async (
           tags,
           codeSizeLevel,
           difficultyLevel,
+          complexity,
           usedExtensions,
           eventsBasedExtensions,
           previewImageUrls: getPreviewImageUrls(gameFolderPath, allFiles),
@@ -683,6 +723,7 @@ const generateSortedShortHeaders = (allExamples) => {
       authorIds: example.authorIds,
       tags: example.tags,
       difficultyLevel: example.difficultyLevel,
+      complexity: example.complexity,
       gdevelopVersion: example.gdevelopVersion,
       codeSizeLevel: example.codeSizeLevel,
     }))
@@ -1047,6 +1088,7 @@ const generateThemedStarters = async (
         {
           allTags: [],
           tagsTree: [],
+          complexities: complexities.map(({ id, label }) => ({ id, label })),
           defaultTags: Object.values(platformExtensionsMap)
             .map((platformExtension) => platformExtension.getFullName())
             // Ensure we only show by default tags that actually have examples for them.

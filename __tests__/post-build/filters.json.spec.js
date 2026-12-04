@@ -21,5 +21,15 @@ describe('filters.json post build checks', () => {
 
     // Check tags don't contain extensions for which there are no examples.
     expect(filters.defaultTags).not.toContain('Physics Engine (deprecated)');
-});
+  });
+
+  test('complexities', async () => {
+    const filters = await getFilters();
+
+    expect(filters.complexities).toEqual([
+      { id: 'starter', label: 'Starters' },
+      { id: 'expanded-starter', label: 'Expanded starters' },
+      { id: 'full-game', label: 'Full games' },
+    ]);
+  });
 });

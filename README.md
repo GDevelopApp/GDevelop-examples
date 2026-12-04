@@ -35,6 +35,20 @@ If you know how to create _Pull Requests_, you can also clone this repository an
 
 To add a game to the homepage the game have to be listed in the `scripts/generate-database.js` file.
 
+### Complexity filter
+
+The choices of the "Complexity" filter of the editor are the `complexities` list of [`scripts/generate-database.js`](scripts/generate-database.js), published in `filters.json`. An example gets a complexity from the tag in its `TAGS.md` file:
+
+| Tag                | Complexity        |
+| ------------------ | ----------------- |
+| `starter`          | Starters          |
+| `expanded-starter` | Expanded starters |
+| `game`             | Full games        |
+
+An example can have one of these tags at most. An example in a `starting-` folder must have one: the build fails otherwise.
+
+To add a choice to the filter, add it to the `complexities` list and tag the examples: no new version of the editor is needed. Its label is shown in English until the editor has a translation for it.
+
 ### Theme slots
 
 A *theme* replaces the placeholder art of a 3D starter with a coherent set of
