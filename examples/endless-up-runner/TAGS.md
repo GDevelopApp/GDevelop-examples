@@ -1,1 +1,1 @@
-game
+technical-demo

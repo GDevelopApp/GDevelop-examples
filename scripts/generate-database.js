@@ -253,6 +253,7 @@ const complexities = [
     tag: 'expanded-starter',
   },
   { id: 'full-game', label: 'Full games', tag: 'game' },
+  { id: 'technical-demo', label: 'Technical demos', tag: 'technical-demo' },
 ];
 
 const sortedStartingPointPixelArtSlugs = new Set(
