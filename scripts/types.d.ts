@@ -31,6 +31,7 @@ export interface Example {
   gdevelopVersion: string;
   codeSizeLevel: string;
   difficultyLevel: string | undefined;
+  complexity: string | undefined;
 
   description: string;
   projectFileUrl: string;
@@ -55,6 +56,7 @@ export interface ExampleShortHeader {
   gdevelopVersion: string;
   codeSizeLevel: string;
   difficultyLevel: string | undefined;
+  complexity: string | undefined;
   linkedExampleShortHeaders?: { slug: string; relation: string }[];
 }
 
