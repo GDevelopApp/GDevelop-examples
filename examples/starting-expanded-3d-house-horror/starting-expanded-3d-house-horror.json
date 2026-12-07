@@ -5318,6 +5318,13 @@
               "massCenterOffsetY": 0,
               "massCenterOffsetZ": 0,
               "massOverride": 0
+            },
+            {
+              "name": "NavMeshObstacle",
+              "type": "NavMeshPathfinding::NavMeshObstacleBehavior",
+              "shape": "Box",
+              "meshShapeResourceName": "",
+              "obstacleOnly": true
             }
           ],
           "content": {
@@ -10089,6 +10096,63 @@
       ]
     },
     {
+      "description": "Puts a pushable box between the player and a chasing monster: the monster goes around the box, which is an obstacle of the navmesh, instead of pushing it, and catches the player.",
+      "name": "The monster walks around a box between it and the player",
+      "type": "gameplay",
+      "source": [
+        "await harness.goToScene('Game Scene');",
+        "// Faster in the software renderer used to run tests.",
+        "harness.setGameResolutionSize(160, 90);",
+        "for (const name of [\"MobileControls\",\"UI\",\"Crosshair Layer\"]) {",
+        "  if (!harness.getCurrentRuntimeScene().hasLayer(name)) continue;",
+        "  const layer = harness.getCurrentRuntimeScene().getLayer(name);",
+        "  layer.setCameraX(640);",
+        "  layer.setCameraY(360);",
+        "  layer.setCameraZoom(160 / 1280);",
+        "}",
+        "harness.setTimeoutMs(60000);",
+        "const DT = { dtMs: 50 };",
+        "await harness.stepFrames(4, DT);",
+        "const scene = harness.getCurrentRuntimeScene();",
+        "const player = harness.getObjects('Player')[0];",
+        "const [monster, ...others] = harness.getObjects('Monster');",
+        "for (const other of others) harness.removeObject(other.id);",
+        "const terrains = harness.getObjects('Terrain');",
+        "const groundZ = (x, y) => terrains.length ? harness.getRuntimeObject(terrains[0].id).__terrain3D.getHeightAt(x, y) : player.z;",
+        "const playerCenter = { x: 625, y: 905 };",
+        "const monsterCenter = { x: 625, y: 405 };",
+        "// The box on top of the others, so that moving it away does not make another one fall.",
+        "const box = harness.getObjects('PushableBox').reduce((highest, one) => (one.z > highest.z ? one : highest));",
+        "const boxCenter = { x: (playerCenter.x + monsterCenter.x) / 2, y: (playerCenter.y + monsterCenter.y) / 2 };",
+        "const placeAt = (object, center) => harness.setObjectPosition(object.id, center.x - object.width / 2, center.y - object.height / 2, groundZ(center.x, center.y) + 1);",
+        "placeAt(player, playerCenter);",
+        "placeAt(box, boxCenter);",
+        "// Out of the way while the box settles on the ground.",
+        "harness.setObjectPosition(monster.id, playerCenter.x + 2000, playerCenter.y, groundZ(playerCenter.x + 2000, playerCenter.y));",
+        "await harness.stepFrames(4, DT);",
+        "const getBox = () => harness.getObjects('PushableBox').find((one) => one.id === box.id);",
+        "const settledBox = getBox();",
+        "placeAt(monster, monsterCenter);",
+        "harness.getRuntimeObject(monster.id).getVariables().get('State').setString('Chasing');",
+        "const navMeshCharacter = harness.getRuntimeObject(monster.id).getBehavior('NavMeshCharacter');",
+        "let mostNodes = 0;",
+        "let boxMoved = 0;",
+        "let caught = false;",
+        "for (let frame = 0; frame < 120 && !caught; frame++) {",
+        "  await harness.stepFrames(1, DT);",
+        "  caught = harness.getCurrentRuntimeScene() !== scene;",
+        "  if (caught) break;",
+        "  mostNodes = Math.max(mostNodes, navMeshCharacter.getNodeCount());",
+        "  const now = getBox();",
+        "  boxMoved = Math.max(boxMoved, Math.hypot(now.centerX - settledBox.centerX, now.centerY - settledBox.centerY));",
+        "}",
+        "console.log('caught=' + caught + ' boxMoved=' + boxMoved.toFixed(1) + ' mostNodes=' + mostNodes);",
+        "// It can brush the box while it goes around it, but it does not shove it away.",
+        "harness.assert(boxMoved < 25, 'The monster walked around the box instead of pushing it (the box moved by ' + boxMoved.toFixed(0) + ' pixels).');",
+        "harness.assert(caught, 'The monster reached the player, which restarted the scene.');"
+      ]
+    },
+    {
       "description": "",
       "name": "Rendering: the house",
       "type": "gameplay",
@@ -10144,6 +10208,11 @@
           "name": "Platformer3DKeyboardMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "keyboard controls for a 3D platformer or top-down character",
+            "move and jump in 3D with arrows or WASD",
+            "3D character keyboard movement"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -10855,6 +10924,11 @@
           "name": "Shooter3DKeyboardMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "WASD movement for a first or third person shooter",
+            "strafe and jump in an FPS",
+            "keyboard controls for a 3D shooter"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -11119,6 +11193,11 @@
         "platformer",
         "platform",
         "top-down"
+      ],
+      "searchPhrases": [
+        "on-screen joystick and buttons for mobile",
+        "touch controls",
+        "read the joystick angle and force"
       ],
       "authorIds": [
         "gqDaZjCfevOOxBYkK6zlhtZnXCg1",
@@ -14464,6 +14543,14 @@
           "name": "MultitouchButton",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "on-screen jump or fire button for mobile",
+            "touch button for an action",
+            "mobile controls with buttons",
+            "attack, shoot or interact button next to the multitouch joystick",
+            "arrow touch buttons to move",
+            "accelerate and brake buttons on mobile"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15055,6 +15142,11 @@
           "name": "PlatformerMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "move a platformer character with a touch joystick",
+            "mobile controls for a 2D platformer",
+            "on-screen jump button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15308,6 +15400,11 @@
           "name": "Platformer3DMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "move a 3D character with a touch joystick",
+            "mobile controls for a 3D platformer",
+            "jump button on phones for 3D"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15482,6 +15579,11 @@
           "name": "Shooter3DMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "mobile controls for a 3D shooter",
+            "move and aim with touch joysticks",
+            "FPS on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15645,6 +15747,11 @@
           "name": "FirstPersonMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "look around with touch in first person",
+            "mobile camera control for an FPS",
+            "drag to rotate the view on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -16849,6 +16956,11 @@
           "name": "PhysicsCar3DMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "drive a 3D car with a touch joystick",
+            "mobile controls for a racing game",
+            "steer a car on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -17061,6 +17173,11 @@
           "name": "TopDownMultitouchMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "move a top-down character with a touch joystick",
+            "mobile controls for a top-down game",
+            "twin-stick movement on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -17776,6 +17893,12 @@
           ],
           "instances": [],
           "editionSettings": [],
+          "searchPhrases": [
+            "mobile touch controls",
+            "virtual joystick to move the player on phones",
+            "on-screen stick for a twin-stick shooter",
+            "touch controls for a racing or 3D game"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -19135,6 +19258,11 @@
         "cursor",
         "pointer"
       ],
+      "searchPhrases": [
+        "lock and hide the mouse pointer",
+        "unlimited mouse movement for camera control",
+        "FPS mouse look"
+      ],
       "authorIds": [
         "Zu55H5hcb9YmZTltIVOTAFDJQyB2",
         "IWykYNRvhCZBN3vEgKEbBPOR3Oc2"
@@ -19998,6 +20126,11 @@
           "name": "FirstPersonPointerMapper",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "look around with the mouse in first person",
+            "mouse look for an FPS",
+            "rotate the camera with the mouse"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -22907,6 +23040,11 @@
             }
           ],
           "editionSettings": [],
+          "searchPhrases": [
+            "on/off switch in a settings menu",
+            "toggle for music or sound",
+            "checkbox style option"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -24287,6 +24425,11 @@
         "recast",
         "collision"
       ],
+      "searchPhrases": [
+        "find what a 3D gun shot hits",
+        "line of sight in 3D",
+        "detect the object under the crosshair"
+      ],
       "authorIds": [
         "IWykYNRvhCZBN3vEgKEbBPOR3Oc2"
       ],
@@ -25031,6 +25174,11 @@
       "tags": [
         "3d",
         "light"
+      ],
+      "searchPhrases": [
+        "lights in a 3D scene",
+        "make a dark 3D level with lamps",
+        "point and spot lights"
       ],
       "authorIds": [
         "IWykYNRvhCZBN3vEgKEbBPOR3Oc2"
@@ -26512,6 +26660,11 @@
             "selectedLayer": "",
             "gameEditorMode": "instances-editor"
           },
+          "searchPhrases": [
+            "flashlight in a 3D horror game",
+            "spotlight or car headlights",
+            "stage light cone"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -28712,6 +28865,11 @@
             "selectedLayer": "",
             "gameEditorMode": "instances-editor"
           },
+          "searchPhrases": [
+            "torch, lamp or fire light in 3D",
+            "glowing light around a pickup",
+            "light bulb lighting a room"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -30429,6 +30587,11 @@
           "name": "ButtonFSM",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "use any sprite as a clickable button",
+            "detect clicks, hover and press on an object",
+            "menu button made from an image"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -31636,6 +31799,11 @@
           "name": "ButtonObjectEffects",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "enable an outline or glow on hovered buttons",
+            "visual effect for the pressed state",
+            "show which button is selected with an effect"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -32241,6 +32409,11 @@
           "name": "ButtonAnimationName",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button changes animation when hovered or pressed",
+            "sprite used as a button with idle, hover and pressed states",
+            "animated menu buttons from sprites"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -32755,6 +32928,11 @@
           "name": "ButtonObjectEffectTween",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button glows or changes effect when hovered",
+            "animated effect on button press",
+            "smoothly animated outline on hover"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -34808,6 +34986,11 @@
           "name": "ButtonScaleTween",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button grows when hovered and shrinks when pressed",
+            "bouncy menu buttons",
+            "button press animation"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -36239,6 +36422,11 @@
           "name": "ButtonColorTintTween",
           "objectType": "Sprite",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button tints when hovered",
+            "color feedback on UI buttons",
+            "smooth highlight of the hovered button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",

@@ -1857,6 +1857,76 @@
         "// the test results.",
         "await harness.takeScreenshot('the scene after the NPC was answered');"
       ]
+    },
+    {
+      "description": "The arrows highlight a button of the dialog, Enter or Space answers it and Escape answers \"No\".",
+      "name": "Answering with the keyboard",
+      "type": "gameplay",
+      "source": [
+        "// Answering with the keyboard: the arrows choose a button, Enter answers once, Escape answers \"No\".",
+        "await harness.goToScene('Game Scene');",
+        "harness.watch('NPC');",
+        "",
+        "const getPlayer = () => harness.getObjects('Player')[0];",
+        "const isDialogOpen = () => {",
+        "  const layer = harness.getRuntimeLayer('Dialog Layer');",
+        "  return !!layer && layer.isVisible();",
+        "};",
+        "const pressKey = async (key, frames = 1) => {",
+        "  harness.setKeyPressed(key, true);",
+        "  await harness.stepFrames(frames);",
+        "  harness.setKeyPressed(key, false);",
+        "  await harness.stepFrames(3);",
+        "};",
+        "const talk = async () => {",
+        "  await pressKey('x');",
+        "  await harness.stepFrames(2);",
+        "};",
+        "",
+        "await harness.stepFrames(5);",
+        "const npcsBefore = harness.getObjects('NPC').length;",
+        "",
+        "// Arrange: stand the player on an NPC.",
+        "const npc = harness.getNearby('NPC', 'Player', 5000)[0];",
+        "const player = getPlayer();",
+        "harness.setObjectPosition(",
+        "  player.id,",
+        "  player.x + (npc.centerX - player.centerX),",
+        "  player.y + (npc.centerY - player.centerY)",
+        ");",
+        "await harness.stepFrames(5);",
+        "",
+        "await talk();",
+        "harness.assert(isDialogOpen(), 'The action key opens the dialog.');",
+        "await pressKey('Right');",
+        "await pressKey('Return', 10);",
+        "harness.assert(!isDialogOpen(), 'Right then Enter answers the dialog, which closes.');",
+        "harness.assert(",
+        "  harness.getObjects('NPC').length === npcsBefore,",
+        "  'Answering \"No\" keeps the NPC.'",
+        ");",
+        "harness.assert(",
+        "  getPlayer().behaviors.TopDownMovement.act === true,",
+        "  'The player can move again.'",
+        ");",
+        "",
+        "await talk();",
+        "harness.assert(isDialogOpen(), 'The dialog opens again.');",
+        "await pressKey('Escape');",
+        "harness.assert(",
+        "  !isDialogOpen() && harness.getObjects('NPC').length === npcsBefore,",
+        "  'Escape answers \"No\".'",
+        ");",
+        "",
+        "await talk();",
+        "await pressKey('Left');",
+        "await harness.takeScreenshot('the dialog with \"Yes\" highlighted');",
+        "await pressKey('Space');",
+        "harness.assert(",
+        "  !isDialogOpen() && harness.getObjects('NPC').length === npcsBefore - 1,",
+        "  'Left then Space answers \"Yes\": the NPC leaves.'",
+        ");"
+      ]
     }
   ],
   "eventsFunctionsExtensions": [
@@ -1898,6 +1968,11 @@
         "platformer",
         "platform",
         "top-down"
+      ],
+      "searchPhrases": [
+        "on-screen joystick and buttons for mobile",
+        "touch controls",
+        "read the joystick angle and force"
       ],
       "authorIds": [
         "gqDaZjCfevOOxBYkK6zlhtZnXCg1",
@@ -5243,6 +5318,14 @@
           "name": "MultitouchButton",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "on-screen jump or fire button for mobile",
+            "touch button for an action",
+            "mobile controls with buttons",
+            "attack, shoot or interact button next to the multitouch joystick",
+            "arrow touch buttons to move",
+            "accelerate and brake buttons on mobile"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -5835,6 +5918,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "move a platformer character with a touch joystick",
+            "mobile controls for a 2D platformer",
+            "on-screen jump button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -6089,6 +6177,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "move a 3D character with a touch joystick",
+            "mobile controls for a 3D platformer",
+            "jump button on phones for 3D"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -6264,6 +6357,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "mobile controls for a 3D shooter",
+            "move and aim with touch joysticks",
+            "FPS on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -6428,6 +6526,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "look around with touch in first person",
+            "mobile camera control for an FPS",
+            "drag to rotate the view on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -7633,6 +7736,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "drive a 3D car with a touch joystick",
+            "mobile controls for a racing game",
+            "steer a car on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -7846,6 +7954,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "move a top-down character with a touch joystick",
+            "mobile controls for a top-down game",
+            "twin-stick movement on phones"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -8560,6 +8673,12 @@
           ],
           "instances": [],
           "editionSettings": [],
+          "searchPhrases": [
+            "mobile touch controls",
+            "virtual joystick to move the player on phones",
+            "on-screen stick for a twin-stick shooter",
+            "touch controls for a racing or 3D game"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -9940,6 +10059,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "camera follows the player smoothly",
+            "camera with delay or lag",
+            "smooth scrolling toward a target"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15013,6 +15137,11 @@
           "objectType": "",
           "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "platformer camera that does not shake when jumping",
+            "smooth side-scrolling camera",
+            "camera following a platformer character"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -15469,6 +15598,11 @@
           "name": "TopDownMovementAnimator",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "top-down character plays walk animations by direction",
+            "animate up, down, left, right walking",
+            "RPG character animation from movement"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -16857,16 +16991,16 @@
     {
       "author": "",
       "category": "User interface",
-      "dimension": "2D",
       "extensionNamespace": "",
       "fullName": "Labeled button",
-      "gdevelopVersion": ">=5.5.230",
+      "gdevelopVersion": ">=5.6.288",
       "helpPath": "/objects/button",
       "iconUrl": "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAyMy4wLjMsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiA2LjAwIEJ1aWxkIDApICAtLT4NCjxzdmcgdmVyc2lvbj0iMS4xIiBpZD0iSWNvbnMiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4Ig0KCSB2aWV3Qm94PSIwIDAgMzIgMzIiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDMyIDMyOyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+DQo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPg0KCS5zdDB7ZmlsbDpub25lO3N0cm9rZTojMDAwMDAwO3N0cm9rZS13aWR0aDoyO3N0cm9rZS1saW5lY2FwOnJvdW5kO3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtbWl0ZXJsaW1pdDoxMDt9DQo8L3N0eWxlPg0KPHBhdGggY2xhc3M9InN0MCIgZD0iTTI5LDIzSDNjLTEuMSwwLTItMC45LTItMlYxMWMwLTEuMSwwLjktMiwyLTJoMjZjMS4xLDAsMiwwLjksMiwydjEwQzMxLDIyLjEsMzAuMSwyMywyOSwyM3oiLz4NCjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0xMywxOUwxMywxOWMtMS4xLDAtMi0wLjktMi0ydi0yYzAtMS4xLDAuOS0yLDItMmgwYzEuMSwwLDIsMC45LDIsMnYyQzE1LDE4LjEsMTQuMSwxOSwxMywxOXoiLz4NCjxsaW5lIGNsYXNzPSJzdDAiIHgxPSIxOCIgeTE9IjEzIiB4Mj0iMTgiIHkyPSIxOSIvPg0KPGxpbmUgY2xhc3M9InN0MCIgeDE9IjIxIiB5MT0iMTMiIHgyPSIxOCIgeTI9IjE3Ii8+DQo8bGluZSBjbGFzcz0ic3QwIiB4MT0iMjEiIHkxPSIxOSIgeDI9IjE5IiB5Mj0iMTYiLz4NCjwvc3ZnPg0K",
       "name": "PanelSpriteButton",
       "previewIconUrl": "https://resources.gdevelop-app.com/assets/Icons/Line Hero Pack/Master/SVG/Interface Elements/Interface Elements_interface_ui_button_ok_cta_clock_tap.svg",
       "shortDescription": "Resizeable button with a label.",
-      "version": "2.2.0",
+      "dimension": "2D",
+      "version": "2.3.0",
       "description": [
         "A button that can be used for menus and most labelled buttons of a game. The button can be customized with a background for each state and a label. It handles user interactions and a simple condition can be used to check if it is clicked.",
         "",
@@ -16916,23 +17050,12 @@
           "objectGroups": []
         }
       ],
-      "eventsFunctionsFolderStructure": {
-        "folderName": "__ROOT",
-        "children": [
-          {
-            "functionName": "IsInGameEdition"
-          }
-        ]
-      },
       "eventsBasedBehaviors": [
         {
           "description": "The finite state machine used internally by the button object.",
           "fullName": "Button finite state machine",
-          "helpPath": "",
-          "iconUrl": "",
           "name": "ButtonFSM",
           "objectType": "",
-          "previewIconUrl": "",
           "private": true,
           "eventsFunctions": [
             {
@@ -17064,6 +17187,17 @@
                                     "MouseOnlyCursorX(Object.Layer(), 0)",
                                     "MouseOnlyCursorY(Object.Layer(), 0)"
                                   ]
+                                },
+                                {
+                                  "type": {
+                                    "inverted": true,
+                                    "value": "IsCoveredAt"
+                                  },
+                                  "parameters": [
+                                    "Object",
+                                    "MouseOnlyCursorX(Object.Layer(), 0)",
+                                    "MouseOnlyCursorY(Object.Layer(), 0)"
+                                  ]
                                 }
                               ],
                               "actions": [
@@ -17123,6 +17257,17 @@
                                 {
                                   "type": {
                                     "value": "CollisionPoint"
+                                  },
+                                  "parameters": [
+                                    "Object",
+                                    "TouchX(TouchId, Object.Layer(), 0)",
+                                    "TouchY(TouchId, Object.Layer(), 0)"
+                                  ]
+                                },
+                                {
+                                  "type": {
+                                    "inverted": true,
+                                    "value": "IsCoveredAt"
                                   },
                                   "parameters": [
                                     "Object",
@@ -17193,6 +17338,17 @@
                                         {
                                           "type": {
                                             "value": "CollisionPoint"
+                                          },
+                                          "parameters": [
+                                            "Object",
+                                            "TouchX(StartedTouchOrMouseId(Index), Object.Layer(), 0)",
+                                            "TouchY(StartedTouchOrMouseId(Index), Object.Layer(), 0)"
+                                          ]
+                                        },
+                                        {
+                                          "type": {
+                                            "inverted": true,
+                                            "value": "IsCoveredAt"
                                           },
                                           "parameters": [
                                             "Object",
@@ -18027,41 +18183,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPostEvents"
-              },
-              {
-                "functionName": "onDeActivate"
-              },
-              {
-                "functionName": "ResetState"
-              },
-              {
-                "functionName": "IsIdle"
-              },
-              {
-                "functionName": "IsClicked"
-              },
-              {
-                "functionName": "IsHovered"
-              },
-              {
-                "functionName": "IsFocused"
-              },
-              {
-                "functionName": "IsPressed"
-              },
-              {
-                "functionName": "IsPressedOutside"
-              },
-              {
-                "functionName": "TouchId"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "true",
@@ -18156,11 +18277,8 @@
         {
           "description": "Change the text style when the button is hovered.",
           "fullName": "Hover text style",
-          "helpPath": "",
-          "iconUrl": "",
           "name": "TextStyleState",
           "objectType": "TextObject::Text",
-          "previewIconUrl": "",
           "private": true,
           "eventsFunctions": [
             {
@@ -18592,20 +18710,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "IsHovered"
-              },
-              {
-                "functionName": "SetIsHovered"
-              },
-              {
-                "functionName": "Color"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -18685,11 +18789,8 @@
         {
           "description": "Change the text style when the button is hovered.",
           "fullName": "Hover bitmap text style",
-          "helpPath": "",
-          "iconUrl": "",
           "name": "BitmapTextStyleState",
           "objectType": "BitmapText::BitmapTextObject",
-          "previewIconUrl": "",
           "private": true,
           "eventsFunctions": [
             {
@@ -19055,20 +19156,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "IsHovered"
-              },
-              {
-                "functionName": "SetIsHovered"
-              },
-              {
-                "functionName": "Color"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -19147,12 +19234,9 @@
           "defaultName": "Button",
           "description": "Button with a label.",
           "fullName": "Labeled button",
-          "helpPath": "",
-          "iconUrl": "",
           "isInnerAreaFollowingParentSize": true,
           "isUsingLegacyInstancesRenderer": false,
           "name": "PanelSpriteButton",
-          "previewIconUrl": "",
           "objects": [
             {
               "assetStoreId": "",
@@ -19486,6 +19570,14 @@
             "selectedLayer": "",
             "gameEditorMode": "instances-editor"
           },
+          "searchPhrases": [
+            "menu button with a label: play, retry, quit",
+            "clickable UI button with hover and pressed states",
+            "start game or pause button",
+            "option or settings button",
+            "answer button of a quiz",
+            "red, blue, green or yellow button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -20715,56 +20807,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "onCreated"
-              },
-              {
-                "functionName": "onHotReloading"
-              },
-              {
-                "functionName": "doStepPostEvents"
-              },
-              {
-                "functionName": "IsIdle"
-              },
-              {
-                "functionName": "IsClicked"
-              },
-              {
-                "functionName": "IsHovered"
-              },
-              {
-                "functionName": "IsFocused"
-              },
-              {
-                "functionName": "IsPressed"
-              },
-              {
-                "functionName": "SetLabelText"
-              },
-              {
-                "functionName": "SetLabelTextOp"
-              },
-              {
-                "functionName": "LabelText"
-              },
-              {
-                "functionName": "Activate"
-              },
-              {
-                "functionName": "IsActivated"
-              },
-              {
-                "functionName": "LabelOffset"
-              },
-              {
-                "functionName": "SetLabelOffset"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -21522,19 +21564,21 @@
     {
       "author": "",
       "category": "User interface",
-      "dimension": "",
       "extensionNamespace": "",
       "fullName": "Two choices dialog boxes",
-      "gdevelopVersion": ">=5.5.230",
+      "gdevelopVersion": ">=5.6.288",
       "helpPath": "",
       "iconUrl": "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAyMy4wLjMsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiA2LjAwIEJ1aWxkIDApICAtLT4NCjxzdmcgdmVyc2lvbj0iMS4xIiBpZD0iSWNvbnMiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4Ig0KCSB2aWV3Qm94PSIwIDAgMzIgMzIiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDMyIDMyOyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+DQo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPg0KCS5zdDB7ZmlsbDpub25lO3N0cm9rZTojMDAwMDAwO3N0cm9rZS13aWR0aDoyO3N0cm9rZS1saW5lY2FwOnJvdW5kO3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtbWl0ZXJsaW1pdDoxMDt9DQo8L3N0eWxlPg0KPGxpbmUgY2xhc3M9InN0MCIgeDE9IjMiIHkxPSIxMSIgeDI9IjI5IiB5Mj0iMTEiLz4NCjxnPg0KCTxwYXRoIGQ9Ik03LDlDNi43LDksNi41LDguOSw2LjMsOC43QzYuMSw4LjUsNiw4LjMsNiw4YzAtMC4zLDAuMS0wLjUsMC4zLTAuN2MwLDAsMC4xLTAuMSwwLjEtMC4xYzAuMSwwLDAuMS0wLjEsMC4yLTAuMQ0KCQlDNi43LDcsNi43LDcsNi44LDdjMC4xLDAsMC4zLDAsMC40LDBjMC4xLDAsMC4xLDAsMC4yLDAuMWMwLjEsMCwwLjEsMC4xLDAuMiwwLjFjMCwwLDAuMSwwLjEsMC4xLDAuMWMwLjEsMC4xLDAuMiwwLjIsMC4yLDAuMw0KCQlDOCw3LjcsOCw3LjksOCw4YzAsMC4xLDAsMC4zLTAuMSwwLjRDNy45LDguNSw3LjgsOC42LDcuNyw4LjdDNy41LDguOSw3LjMsOSw3LDl6Ii8+DQo8L2c+DQo8Zz4NCgk8cGF0aCBkPSJNMTAsOUM5LjcsOSw5LjUsOC45LDkuMyw4LjdDOS4xLDguNSw5LDguMyw5LDhjMC0wLjEsMC0wLjMsMC4xLTAuNGMwLjEtMC4xLDAuMS0wLjIsMC4yLTAuM2MwLjEtMC4xLDAuMi0wLjIsMC4zLTAuMg0KCQlDMTAsNi45LDEwLjQsNywxMC43LDcuM2MwLjEsMC4xLDAuMiwwLjIsMC4yLDAuM0MxMSw3LjcsMTEsNy45LDExLDhjMCwwLjMtMC4xLDAuNS0wLjMsMC43QzEwLjUsOC45LDEwLjMsOSwxMCw5eiIvPg0KPC9nPg0KPGc+DQoJPHBhdGggZD0iTTEzLDljLTAuMSwwLTAuMywwLTAuNC0wLjFjLTAuMS0wLjEtMC4yLTAuMS0wLjMtMC4yYy0wLjEtMC4xLTAuMi0wLjItMC4yLTAuM0MxMiw4LjMsMTIsOC4xLDEyLDhjMC0wLjEsMC0wLjMsMC4xLTAuNA0KCQljMC4xLTAuMSwwLjEtMC4yLDAuMi0wLjNjMC40LTAuNCwxLTAuNCwxLjQsMGMwLjEsMC4xLDAuMiwwLjIsMC4yLDAuM0MxNCw3LjcsMTQsNy45LDE0LDhjMCwwLjEsMCwwLjMtMC4xLDAuNA0KCQljLTAuMSwwLjEtMC4xLDAuMi0wLjIsMC4zQzEzLjUsOC45LDEzLjMsOSwxMyw5eiIvPg0KPC9nPg0KPHBhdGggY2xhc3M9InN0MCIgZD0iTTI3LDVINUMzLjksNSwzLDUuOSwzLDd2MThjMCwxLjEsMC45LDIsMiwyaDIyYzEuMSwwLDItMC45LDItMlY3QzI5LDUuOSwyOC4xLDUsMjcsNXoiLz4NCjxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0yMywyM0g5Yy0xLjEsMC0yLTAuOS0yLTJ2LTRjMC0xLjEsMC45LTIsMi0yaDE0YzEuMSwwLDIsMC45LDIsMnY0QzI1LDIyLjEsMjQuMSwyMywyMywyM3oiLz4NCjxwb2x5bGluZSBjbGFzcz0ic3QwIiBwb2ludHM9IjE1LDE5IDE2LDIwIDE4LDE4ICIvPg0KPC9zdmc+DQo=",
       "name": "TwoChoicesDialogBoxes",
       "previewIconUrl": "https://asset-resources.gdevelop.io/public-resources/Icons/Line Hero Pack/Master/SVG/Interface Elements/0842ffc478006e9b6687fca9a5761494c4efd1df873220637af5b4ac7253f850_Interface Elements_interface_ui_window_application_app_button_cta.svg",
-      "shortDescription": "Two-choice dialog box with keyboard, gamepad, and touch support. Customizable text.",
-      "version": "0.3.2",
+      "shortDescription": "Dialog with a message and two buttons (like \"Yes\" and \"No\"). Mouse, touch, keyboard and gamepad support.",
+      "version": "0.4.0",
       "description": [
-        "A dialog box showing multiple options (usually \"yes\" and \"no\") and a customizable text message.",
-        "It handles keyboard, gamepad and touch controls.",
+        "A dialog with a message and two buttons (usually \"Yes\" and \"No\"), to ask the player for a confirmation.",
+        "",
+        "It works with the mouse, touchscreens, keyboards and gamepads. Default controls: arrows or W, A, S, D, Tab (D-pad or left stick) to highlight a button, Enter or Space (A) to choose it, Escape (B) to choose \"No\" (with \"Choose No with Escape\"). To use other keys or buttons, uncheck \"Default controls\" and use the action \"Simulate a dialog input\". The condition \"Selection moved\" tells when the player highlights the other button (like to play a sound).",
+        "",
+        "While it is shown, the dialog takes the keyboard and gamepad focus: the dialogs and menus shown before it stop reacting until it is hidden. With \"Hide the dialog when a button is chosen\", it hides itself after a choice.",
         "",
         "There are ready-to-use dialog boxes in the asset-store [dialog boxes pack](https://editor.gdevelop.io/?initial-dialog=asset-store&asset-pack=dialog-boxes-dialog-boxes)."
       ],
@@ -21580,14 +21624,6 @@
           "objectGroups": []
         }
       ],
-      "eventsFunctionsFolderStructure": {
-        "folderName": "__ROOT",
-        "children": [
-          {
-            "functionName": "IsInGameEdition"
-          }
-        ]
-      },
       "eventsBasedBehaviors": [],
       "eventsBasedObjects": [
         {
@@ -21599,15 +21635,12 @@
           "areaMinZ": 0,
           "assetStoreTag": "dialog boxes",
           "defaultName": "",
-          "description": "A dialog box showing two options.",
-          "fullName": "Two choices dialog box ",
-          "helpPath": "",
-          "iconUrl": "",
+          "description": "A dialog with a message and two buttons (usually \"Yes\" and \"No\"), like a confirmation. It works with the mouse, touchscreens, keyboards and gamepads.",
+          "fullName": "Two choices dialog box",
           "isInnerAreaFollowingParentSize": true,
           "isTextContainer": true,
           "isUsingLegacyInstancesRenderer": false,
           "name": "TwoChoicesDialogBox",
-          "previewIconUrl": "",
           "objects": [
             {
               "assetStoreId": "90d94b6e3a23c34948e59eaaef4679740f8ab588696d59b21e0c0c2ef106b94d",
@@ -21729,6 +21762,13 @@
                   "rightEdgeAnchor": 2,
                   "topEdgeAnchor": 1,
                   "useLegacyBottomAndRightAnchors": false
+                },
+                {
+                  "name": "InterfaceElement",
+                  "type": "InterfaceElement::InterfaceElement",
+                  "blocksPointer": true,
+                  "isModal": true,
+                  "focusParentCustomObject": true
                 }
               ]
             },
@@ -21762,6 +21802,22 @@
                 "wordWrap": true,
                 "verticalTextAlignment": "top"
               }
+            },
+            {
+              "assetStoreId": "",
+              "bottomMargin": 6,
+              "height": 36,
+              "leftMargin": 6,
+              "name": "Selector",
+              "rightMargin": 6,
+              "texture": "",
+              "tiled": false,
+              "type": "PanelSpriteObject::PanelSprite",
+              "width": 36,
+              "variables": [],
+              "effects": [],
+              "behaviors": [],
+              "topMargin": 6
             }
           ],
           "objectsFolderStructure": {
@@ -21778,6 +21834,9 @@
               },
               {
                 "objectName": "NoButton"
+              },
+              {
+                "objectName": "Selector"
               }
             ]
           },
@@ -21899,6 +21958,11 @@
             }
           ],
           "editionSettings": {},
+          "searchPhrases": [
+            "yes or no confirmation dialog",
+            "ask the player to choose between two options",
+            "quit confirmation popup"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -21910,17 +21974,6 @@
                   "type": "BuiltinCommonInstructions::Standard",
                   "conditions": [],
                   "actions": [
-                    {
-                      "type": {
-                        "value": "EffectCapability::EffectBehavior::EnableEffect"
-                      },
-                      "parameters": [
-                        "Buttons",
-                        "Effect",
-                        "\"OutlineEffect\"",
-                        ""
-                      ]
-                    },
                     {
                       "type": {
                         "value": "TextContainerCapability::TextContainerBehavior::SetValue"
@@ -21950,6 +22003,107 @@
                         "NoButton",
                         "LabelButtonID1",
                         ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "EffectCapability::EffectBehavior::EnableEffect"
+                      },
+                      "parameters": [
+                        "Buttons",
+                        "Effect",
+                        "\"OutlineEffect\"",
+                        "no"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "HighlightedButtonIndex",
+                        "=",
+                        "mod(HighlightedButtonIndex, 2)"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "LastHighlightedButtonIndex",
+                        "=",
+                        "HighlightedButtonIndex"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Comment",
+                  "color": {
+                    "b": 109,
+                    "g": 230,
+                    "r": 255,
+                    "textB": 0,
+                    "textG": 0,
+                    "textR": 0
+                  },
+                  "comment": "A style can show the highlighted button with a \"Selector\" around it (placed around the \"Yes\" button in the variant), instead of an outline: remember its margins."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "SceneInstancesCount"
+                      },
+                      "parameters": [
+                        "",
+                        "Selector",
+                        ">",
+                        "0"
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "SelectorMarginLeft",
+                        "=",
+                        "YesButton.BoundingBoxLeft() - Selector.BoundingBoxLeft()"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "SelectorMarginTop",
+                        "=",
+                        "YesButton.BoundingBoxTop() - Selector.BoundingBoxTop()"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "SelectorMarginRight",
+                        "=",
+                        "Selector.BoundingBoxRight() - YesButton.BoundingBoxRight()"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "SelectorMarginBottom",
+                        "=",
+                        "Selector.BoundingBoxBottom() - YesButton.BoundingBoxBottom()"
                       ]
                     }
                   ]
@@ -21981,7 +22135,43 @@
                     "textG": 0,
                     "textR": 0
                   },
-                  "comment": "Gamepad, mouse, touch and keyboard are fully supported.\nEach action from a device increment or decrement an index that is used to focus the active button, make outlines and trigger a sound effect."
+                  "comment": "A choice is kept until the end of the next frame, so that the events of the scene can check it."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "IsYesChosen",
+                        "False",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "IsNoChosen",
+                        "False",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "IsSelectionMoved",
+                        "False",
+                        ""
+                      ]
+                    }
+                  ]
                 },
                 {
                   "type": "BuiltinCommonInstructions::Standard",
@@ -22007,19 +22197,957 @@
                         "Object.Text::Value()"
                       ]
                     }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Comment",
+                  "color": {
+                    "b": 109,
+                    "g": 230,
+                    "r": 255,
+                    "textB": 0,
+                    "textG": 0,
+                    "textR": 0
+                  },
+                  "comment": "Inputs of this frame: the ones simulated by the events, then the default controls (keyboard and first gamepad). The two buttons are side by side: up and left highlight the previous one, down and right the next one."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "Inputs",
+                        "=",
+                        "SimulatedInputs"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "SimulatedInputs",
+                        "=",
+                        "\"\""
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "BooleanVariable"
+                      },
+                      "parameters": [
+                        "ShouldUseDefaultControls",
+                        "True",
+                        ""
+                      ]
+                    }
                   ],
+                  "actions": [],
                   "events": [
                     {
                       "type": "BuiltinCommonInstructions::Standard",
                       "conditions": [
                         {
                           "type": {
-                            "inverted": true,
+                            "value": "BuiltinCommonInstructions::Or"
+                          },
+                          "parameters": [],
+                          "subInstructions": [
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Left\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Up\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"a\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"w\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"Left\"",
+                                ""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"Up\"",
+                                ""
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Left]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::Or"
+                          },
+                          "parameters": [],
+                          "subInstructions": [
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Right\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Down\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"d\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"s\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Tab\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"Right\"",
+                                ""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"Down\"",
+                                ""
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Right]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::Or"
+                          },
+                          "parameters": [],
+                          "subInstructions": [
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Return\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"NumpadReturn\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Space\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"A\"",
+                                ""
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Confirm]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::Or"
+                          },
+                          "parameters": [],
+                          "subInstructions": [
+                            {
+                              "type": {
+                                "value": "KeyFromTextJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "\"Escape\""
+                              ]
+                            },
+                            {
+                              "type": {
+                                "value": "Gamepads::IsButtonJustPressed"
+                              },
+                              "parameters": [
+                                "",
+                                "1",
+                                "\"B\"",
+                                ""
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Back]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Comment",
+                      "color": {
+                        "b": 109,
+                        "g": 230,
+                        "r": 255,
+                        "textB": 0,
+                        "textG": 0,
+                        "textR": 0
+                      },
+                      "comment": "The left stick moves the highlight once when it is pushed, like a D-pad: it must come back near the center before moving it again."
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceX(1, \"Left\"))",
+                            "<",
+                            "0.3"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceY(1, \"Left\"))",
+                            "<",
+                            "0.3"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "-1 * Gamepads::StickForceX(1, \"Left\")",
+                            ">=",
+                            "0.5"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceX(1, \"Left\"))",
+                            ">=",
+                            "abs(Gamepads::StickForceY(1, \"Left\"))"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareStrings"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"\""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"Left\""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Left]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "1 * Gamepads::StickForceX(1, \"Left\")",
+                            ">=",
+                            "0.5"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceX(1, \"Left\"))",
+                            ">=",
+                            "abs(Gamepads::StickForceY(1, \"Left\"))"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareStrings"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"\""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"Right\""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Right]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "-1 * Gamepads::StickForceY(1, \"Left\")",
+                            ">=",
+                            "0.5"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceY(1, \"Left\"))",
+                            ">=",
+                            "abs(Gamepads::StickForceX(1, \"Left\"))"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareStrings"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"\""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"Up\""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Left]\""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "1 * Gamepads::StickForceY(1, \"Left\")",
+                            ">=",
+                            "0.5"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "abs(Gamepads::StickForceY(1, \"Left\"))",
+                            ">=",
+                            "abs(Gamepads::StickForceX(1, \"Left\"))"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareStrings"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"\""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "StickDirection",
+                            "=",
+                            "\"Down\""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SetStringVariable"
+                          },
+                          "parameters": [
+                            "Inputs",
+                            "+",
+                            "\"[Right]\""
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Comment",
+                  "color": {
+                    "b": 109,
+                    "g": 230,
+                    "r": 255,
+                    "textB": 0,
+                    "textG": 0,
+                    "textR": 0
+                  },
+                  "comment": "Only a dialog having the keyboard and gamepad focus reacts (a dialog shown above it with the \"Interface element\" behavior takes it), and only if it already had it at the previous frame: the key that opened it does not choose a button."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "BuiltinCommonInstructions::Or"
+                      },
+                      "parameters": [],
+                      "subInstructions": [
+                        {
+                          "type": {
+                            "value": "Visible",
+                            "inverted": true
+                          },
+                          "parameters": [
+                            "Object"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "HasInputFocus",
+                            "inverted": true
+                          },
+                          "parameters": [
+                            "Object"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BooleanVariable"
+                          },
+                          "parameters": [
+                            "WasNavigable",
+                            "False",
+                            ""
+                          ]
+                        },
+                        {
+                          "type": {
                             "value": "TwoChoicesDialogBoxes::IsInGameEdition"
                           },
                           "parameters": [
                             "",
                             ""
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "Inputs",
+                        "=",
+                        "\"\""
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "Visible"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "TwoChoicesDialogBoxes::IsInGameEdition",
+                        "inverted": true
+                      },
+                      "parameters": [
+                        "",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "HasInputFocus"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    }
+                  ],
+                  "actions": [],
+                  "events": [
+                    {
+                      "type": "BuiltinCommonInstructions::Comment",
+                      "color": {
+                        "b": 109,
+                        "g": 230,
+                        "r": 255,
+                        "textB": 0,
+                        "textG": 0,
+                        "textR": 0
+                      },
+                      "comment": "The mouse highlights a button when the cursor goes on it (a cursor resting on a button lets the keyboard and the gamepad highlight the other one)."
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetNumberVariable"
+                          },
+                          "parameters": [
+                            "HoveredButtonId",
+                            "=",
+                            "-1"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "PanelSpriteButton::PanelSpriteButton::IsHovered"
+                          },
+                          "parameters": [
+                            "Buttons",
+                            ""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetNumberVariable"
+                          },
+                          "parameters": [
+                            "HoveredButtonId",
+                            "=",
+                            "Buttons.ID"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "NumberVariable"
+                          },
+                          "parameters": [
+                            "HoveredButtonId",
+                            ">=",
+                            "0"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "NumberVariable"
+                          },
+                          "parameters": [
+                            "HoveredButtonId",
+                            "!=",
+                            "LastHoveredButtonId"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                          },
+                          "parameters": [
+                            "Object",
+                            "=",
+                            "HoveredButtonId",
+                            ""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetNumberVariable"
+                          },
+                          "parameters": [
+                            "LastHoveredButtonId",
+                            "=",
+                            "HoveredButtonId"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "PanelSpriteButton::PanelSpriteButton::IsClicked"
+                          },
+                          "parameters": [
+                            "YesButton",
+                            ""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetBooleanVariable"
+                          },
+                          "parameters": [
+                            "IsYesChosen",
+                            "True",
+                            ""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "PanelSpriteButton::PanelSpriteButton::IsClicked"
+                          },
+                          "parameters": [
+                            "NoButton",
+                            ""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "SetBooleanVariable"
+                          },
+                          "parameters": [
+                            "IsNoChosen",
+                            "True",
+                            ""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "StrFind(Inputs, \"[Left]\")",
+                            ">=",
+                            "0"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                          },
+                          "parameters": [
+                            "Object",
+                            "-",
+                            "1",
+                            ""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "StrFind(Inputs, \"[Right]\")",
+                            ">=",
+                            "0"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                          },
+                          "parameters": [
+                            "Object",
+                            "+",
+                            "1",
+                            ""
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "StrFind(Inputs, \"[Confirm]\")",
+                            ">=",
+                            "0"
                           ]
                         }
                       ],
@@ -22030,290 +23158,497 @@
                           "conditions": [
                             {
                               "type": {
-                                "value": "PanelSpriteButton::PanelSpriteButton::IsHovered"
+                                "value": "NumberVariable"
                               },
                               "parameters": [
-                                "Buttons",
-                                ""
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Once"
-                              },
-                              "parameters": []
-                            }
-                          ],
-                          "actions": [
-                            {
-                              "type": {
-                                "value": "PlaySound"
-                              },
-                              "parameters": [
-                                "",
-                                "HoveredSound",
-                                "",
-                                "20",
-                                "RandomFloatInRange(0.8,0.9)"
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
-                              },
-                              "parameters": [
-                                "Object",
+                                "HighlightedButtonIndex",
                                 "=",
-                                "Buttons.ID",
-                                ""
+                                "0"
                               ]
-                            }
-                          ]
-                        },
-                        {
-                          "type": "BuiltinCommonInstructions::Standard",
-                          "conditions": [
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Or"
-                              },
-                              "parameters": [],
-                              "subInstructions": [
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "NumpadLeft"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Left"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Button_pressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"Left\"",
-                                    ""
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Axis_pushed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"Left\"",
-                                    "\"Left\"",
-                                    ""
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Once"
-                              },
-                              "parameters": []
                             }
                           ],
                           "actions": [
                             {
                               "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                                "value": "SetBooleanVariable"
                               },
                               "parameters": [
-                                "Object",
-                                "-",
-                                "1",
-                                ""
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "PlaySound"
-                              },
-                              "parameters": [
-                                "",
-                                "HoveredSound",
-                                "",
-                                "20",
-                                "RandomFloatInRange(0.8,0.9)"
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "type": "BuiltinCommonInstructions::Standard",
-                          "conditions": [
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Or"
-                              },
-                              "parameters": [],
-                              "subInstructions": [
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "NumpadRight"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Right"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Button_pressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"Right\"",
-                                    ""
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Axis_pushed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"Left\"",
-                                    "\"Right\"",
-                                    ""
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Once"
-                              },
-                              "parameters": []
-                            }
-                          ],
-                          "actions": [
-                            {
-                              "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
-                              },
-                              "parameters": [
-                                "Object",
-                                "+",
-                                "1",
-                                ""
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "PlaySound"
-                              },
-                              "parameters": [
-                                "",
-                                "HoveredSound",
-                                "",
-                                "20",
-                                "RandomFloatInRange(0.8,0.9)"
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "type": "BuiltinCommonInstructions::Comment",
-                          "color": {
-                            "b": 109,
-                            "g": 230,
-                            "r": 255,
-                            "textB": 0,
-                            "textG": 0,
-                            "textR": 0
-                          },
-                          "comment": "To escape the dialog we can focus the button with the identifier 1 which is usually the button to cancel/deny by pressing one of the key or buttons"
-                        },
-                        {
-                          "type": "BuiltinCommonInstructions::Standard",
-                          "conditions": [
-                            {
-                              "type": {
-                                "value": "BooleanVariable"
-                              },
-                              "parameters": [
-                                "EnableEscape",
+                                "IsYesChosen",
                                 "True",
                                 ""
                               ]
-                            },
+                            }
+                          ]
+                        },
+                        {
+                          "type": "BuiltinCommonInstructions::Standard",
+                          "conditions": [
                             {
                               "type": {
-                                "value": "BuiltinCommonInstructions::Or"
+                                "value": "NumberVariable"
                               },
-                              "parameters": [],
-                              "subInstructions": [
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Escape"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Button_pressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"B\"",
-                                    ""
-                                  ]
-                                }
+                              "parameters": [
+                                "HighlightedButtonIndex",
+                                "=",
+                                "1"
                               ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Once"
-                              },
-                              "parameters": []
                             }
                           ],
                           "actions": [
                             {
                               "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                                "value": "SetBooleanVariable"
                               },
                               "parameters": [
-                                "Object",
-                                "=",
-                                "1",
+                                "IsNoChosen",
+                                "True",
                                 ""
                               ]
                             }
                           ]
                         }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "BuiltinCommonInstructions::CompareNumbers"
+                          },
+                          "parameters": [
+                            "StrFind(Inputs, \"[Back]\")",
+                            ">=",
+                            "0"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BooleanVariable"
+                          },
+                          "parameters": [
+                            "EnableEscape",
+                            "True",
+                            ""
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::SetActiveButtonById"
+                          },
+                          "parameters": [
+                            "Object",
+                            "=",
+                            "1",
+                            ""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SetBooleanVariable"
+                          },
+                          "parameters": [
+                            "IsNoChosen",
+                            "True",
+                            ""
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Comment",
+                  "color": {
+                    "b": 109,
+                    "g": 230,
+                    "r": 255,
+                    "textB": 0,
+                    "textG": 0,
+                    "textR": 0
+                  },
+                  "comment": "The highlight moved if it went from a button to the other since the previous frame (the dialog was usable during both frames)."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "Visible"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "HasInputFocus"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "BooleanVariable"
+                      },
+                      "parameters": [
+                        "WasNavigable",
+                        "True",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "NumberVariable"
+                      },
+                      "parameters": [
+                        "HighlightedButtonIndex",
+                        "!=",
+                        "LastHighlightedButtonIndex"
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "IsSelectionMoved",
+                        "True",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "PlaySound"
+                      },
+                      "parameters": [
+                        "",
+                        "HoveredSound",
+                        "",
+                        "20",
+                        "RandomFloatInRange(0.8,0.9)"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetNumberVariable"
+                      },
+                      "parameters": [
+                        "LastHighlightedButtonIndex",
+                        "=",
+                        "HighlightedButtonIndex"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Comment",
+                  "color": {
+                    "b": 109,
+                    "g": 230,
+                    "r": 255,
+                    "textB": 0,
+                    "textG": 0,
+                    "textR": 0
+                  },
+                  "comment": "Only the dialog having the focus shows its highlighted button (with an outline, or with the selector of its style)."
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "Visible"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "HasInputFocus"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "EffectCapability::EffectBehavior::EnableEffect"
+                      },
+                      "parameters": [
+                        "Buttons",
+                        "Effect",
+                        "\"OutlineEffect\"",
+                        "no"
+                      ]
+                    }
+                  ],
+                  "events": [
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "VarObjet"
+                          },
+                          "parameters": [
+                            "Buttons",
+                            "ID",
+                            "=",
+                            "HighlightedButtonIndex"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "EffectCapability::EffectBehavior::EnableEffect"
+                          },
+                          "parameters": [
+                            "Buttons",
+                            "Effect",
+                            "\"OutlineEffect\"",
+                            "yes"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BuiltinCommonInstructions::Standard",
+                      "conditions": [
+                        {
+                          "type": {
+                            "value": "VarObjet"
+                          },
+                          "parameters": [
+                            "Buttons",
+                            "ID",
+                            "=",
+                            "HighlightedButtonIndex"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "SceneInstancesCount"
+                          },
+                          "parameters": [
+                            "",
+                            "Selector",
+                            ">",
+                            "0"
+                          ]
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "type": {
+                            "value": "Show"
+                          },
+                          "parameters": [
+                            "Selector"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "MettreXY"
+                          },
+                          "parameters": [
+                            "Selector",
+                            "=",
+                            "Buttons.BoundingBoxLeft() - SelectorMarginLeft",
+                            "=",
+                            "Buttons.BoundingBoxTop() - SelectorMarginTop"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "ResizableCapability::ResizableBehavior::SetSize"
+                          },
+                          "parameters": [
+                            "Selector",
+                            "Resizable",
+                            "Buttons.BoundingBoxRight() - Buttons.BoundingBoxLeft() + SelectorMarginLeft + SelectorMarginRight",
+                            "Buttons.BoundingBoxBottom() - Buttons.BoundingBoxTop() + SelectorMarginTop + SelectorMarginBottom"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "BuiltinCommonInstructions::Or"
+                      },
+                      "parameters": [],
+                      "subInstructions": [
+                        {
+                          "type": {
+                            "value": "Visible",
+                            "inverted": true
+                          },
+                          "parameters": [
+                            "Object"
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "HasInputFocus",
+                            "inverted": true
+                          },
+                          "parameters": [
+                            "Object"
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "EffectCapability::EffectBehavior::EnableEffect"
+                      },
+                      "parameters": [
+                        "Buttons",
+                        "Effect",
+                        "\"OutlineEffect\"",
+                        "no"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "Hide"
+                      },
+                      "parameters": [
+                        "Selector"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "WasNavigable",
+                        "False",
+                        ""
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "Visible"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "TwoChoicesDialogBoxes::IsInGameEdition",
+                        "inverted": true
+                      },
+                      "parameters": [
+                        "",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "HasInputFocus"
+                      },
+                      "parameters": [
+                        "Object"
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetBooleanVariable"
+                      },
+                      "parameters": [
+                        "WasNavigable",
+                        "True",
+                        ""
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "BooleanVariable"
+                      },
+                      "parameters": [
+                        "ShouldHideOnChoice",
+                        "True",
+                        ""
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "BuiltinCommonInstructions::Or"
+                      },
+                      "parameters": [],
+                      "subInstructions": [
+                        {
+                          "type": {
+                            "value": "BooleanVariable"
+                          },
+                          "parameters": [
+                            "IsYesChosen",
+                            "True",
+                            ""
+                          ]
+                        },
+                        {
+                          "type": {
+                            "value": "BooleanVariable"
+                          },
+                          "parameters": [
+                            "IsNoChosen",
+                            "True",
+                            ""
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "Hide"
+                      },
+                      "parameters": [
+                        "Object"
                       ]
                     }
                   ]
@@ -22386,116 +23721,23 @@
               "objectGroups": []
             },
             {
-              "description": "Check if the \"Yes\" button of the dialog was selected.",
-              "fullName": "\"Yes\" button is clicked",
+              "description": "Check if the \"Yes\" button was chosen by the player: clicked, touched, or highlighted and validated with Enter, Space or the A button of a gamepad.",
+              "fullName": "\"Yes\" button is chosen",
               "functionType": "Condition",
               "name": "IsYesClicked",
-              "sentence": "\"Yes\" button of _PARAM0_ is clicked",
+              "sentence": "\"Yes\" button of _PARAM0_ is chosen",
               "events": [
-                {
-                  "type": "BuiltinCommonInstructions::Comment",
-                  "color": {
-                    "b": 109,
-                    "g": 230,
-                    "r": 255,
-                    "textB": 0,
-                    "textG": 0,
-                    "textR": 0
-                  },
-                  "comment": "The button is clicked\nOr\nThe button is active and a key is pressed to validate the button"
-                },
                 {
                   "type": "BuiltinCommonInstructions::Standard",
                   "conditions": [
                     {
                       "type": {
-                        "value": "BuiltinCommonInstructions::Or"
+                        "value": "BooleanVariable"
                       },
-                      "parameters": [],
-                      "subInstructions": [
-                        {
-                          "type": {
-                            "value": "PanelSpriteButton::PanelSpriteButton::IsClicked"
-                          },
-                          "parameters": [
-                            "YesButton",
-                            ""
-                          ]
-                        },
-                        {
-                          "type": {
-                            "value": "BuiltinCommonInstructions::And"
-                          },
-                          "parameters": [],
-                          "subInstructions": [
-                            {
-                              "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::ActiveButtonById"
-                              },
-                              "parameters": [
-                                "Object",
-                                "=",
-                                "0",
-                                ""
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Or"
-                              },
-                              "parameters": [],
-                              "subInstructions": [
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "NumpadReturn"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Return"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Space"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Button_pressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"A\"",
-                                    ""
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Space"
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
+                      "parameters": [
+                        "IsYesChosen",
+                        "True",
+                        ""
                       ]
                     }
                   ],
@@ -22522,116 +23764,23 @@
               "objectGroups": []
             },
             {
-              "description": "Check if the \"No\" button of the dialog was selected.",
-              "fullName": "\"No\" button is clicked",
+              "description": "Check if the \"No\" button was chosen by the player: clicked, touched, highlighted and validated with Enter, Space or the A button of a gamepad, or with Escape or the B button of a gamepad (when \"Choose No with Escape\" is checked).",
+              "fullName": "\"No\" button is chosen",
               "functionType": "Condition",
               "name": "IsNoClicked",
-              "sentence": "\"No\" button of _PARAM0_ is clicked",
+              "sentence": "\"No\" button of _PARAM0_ is chosen",
               "events": [
-                {
-                  "type": "BuiltinCommonInstructions::Comment",
-                  "color": {
-                    "b": 109,
-                    "g": 230,
-                    "r": 255,
-                    "textB": 0,
-                    "textG": 0,
-                    "textR": 0
-                  },
-                  "comment": "The button is clicked\nOr\nThe button is active and a key is pressed to validate the button"
-                },
                 {
                   "type": "BuiltinCommonInstructions::Standard",
                   "conditions": [
                     {
                       "type": {
-                        "value": "BuiltinCommonInstructions::Or"
+                        "value": "BooleanVariable"
                       },
-                      "parameters": [],
-                      "subInstructions": [
-                        {
-                          "type": {
-                            "value": "PanelSpriteButton::PanelSpriteButton::IsClicked"
-                          },
-                          "parameters": [
-                            "NoButton",
-                            ""
-                          ]
-                        },
-                        {
-                          "type": {
-                            "value": "KeyPressed"
-                          },
-                          "parameters": [
-                            "",
-                            "Escape"
-                          ]
-                        },
-                        {
-                          "type": {
-                            "value": "BuiltinCommonInstructions::And"
-                          },
-                          "parameters": [],
-                          "subInstructions": [
-                            {
-                              "type": {
-                                "value": "TwoChoicesDialogBoxes::TwoChoicesDialogBox::ActiveButtonById"
-                              },
-                              "parameters": [
-                                "Object",
-                                "=",
-                                "1",
-                                ""
-                              ]
-                            },
-                            {
-                              "type": {
-                                "value": "BuiltinCommonInstructions::Or"
-                              },
-                              "parameters": [],
-                              "subInstructions": [
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "NumpadReturn"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Return"
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "Gamepads::C_Button_pressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "1",
-                                    "\"A\"",
-                                    ""
-                                  ]
-                                },
-                                {
-                                  "type": {
-                                    "value": "KeyPressed"
-                                  },
-                                  "parameters": [
-                                    "",
-                                    "Space"
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
+                      "parameters": [
+                        "IsNoChosen",
+                        "True",
+                        ""
                       ]
                     }
                   ],
@@ -22658,12 +23807,348 @@
               "objectGroups": []
             },
             {
-              "description": "the highlighted button.",
-              "fullName": "Highlighted button",
+              "fullName": "",
+              "functionType": "ActionWithOperator",
+              "getterName": "TextMessage",
+              "name": "SetTextMessage",
+              "sentence": "",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "TextMessage",
+                        "=",
+                        "Value"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "TextContainerCapability::TextContainerBehavior::SetValue"
+                      },
+                      "parameters": [
+                        "Object",
+                        "Text",
+                        "=",
+                        "Value"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "TextContainerCapability::TextContainerBehavior::SetValue"
+                      },
+                      "parameters": [
+                        "Dialogue",
+                        "Text",
+                        "=",
+                        "Value"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "description": "the message of the dialog.",
+              "fullName": "Message",
               "functionType": "ExpressionAndCondition",
               "group": "Dialog Box configuration",
+              "name": "TextMessage",
+              "sentence": "the message",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetReturnString"
+                      },
+                      "parameters": [
+                        "Object.Text::Value()"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "expressionType": {
+                "type": "string"
+              },
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "description": "the text of the \"Yes\" button.",
+              "fullName": "\"Yes\" text",
+              "functionType": "ExpressionAndCondition",
+              "group": "Dialog Box configuration",
+              "name": "YesButtonLabel",
+              "sentence": "the text of the \"Yes\" button",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetReturnString"
+                      },
+                      "parameters": [
+                        "LabelButtonID0"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "expressionType": {
+                "type": "string"
+              },
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "fullName": "",
+              "functionType": "ActionWithOperator",
+              "getterName": "YesButtonLabel",
+              "name": "SetYesButtonLabel",
+              "sentence": "",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "LabelButtonID0",
+                        "=",
+                        "Value"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+                      },
+                      "parameters": [
+                        "YesButton",
+                        "LabelButtonID0",
+                        ""
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "description": "the text of the \"No\" button.",
+              "fullName": "\"No\" text",
+              "functionType": "ExpressionAndCondition",
+              "group": "Dialog Box configuration",
+              "name": "NoButtonLabel",
+              "sentence": "the text of the \"No\" button",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetReturnString"
+                      },
+                      "parameters": [
+                        "LabelButtonID1"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "expressionType": {
+                "type": "string"
+              },
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "fullName": "",
+              "functionType": "ActionWithOperator",
+              "getterName": "NoButtonLabel",
+              "name": "SetNoButtonLabel",
+              "sentence": "",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "LabelButtonID1",
+                        "=",
+                        "Value"
+                      ]
+                    },
+                    {
+                      "type": {
+                        "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+                      },
+                      "parameters": [
+                        "NoButton",
+                        "LabelButtonID1",
+                        ""
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": []
+            },
+            {
+              "fullName": "Simulate a dialog input",
+              "functionType": "Action",
+              "name": "SimulateInput",
+              "sentence": "Simulate the input _PARAM1_ on _PARAM0_",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetStringVariable"
+                      },
+                      "parameters": [
+                        "SimulatedInputs",
+                        "+",
+                        "\"[\" + Input + \"]\""
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                },
+                {
+                  "description": "Input",
+                  "name": "Input",
+                  "type": "stringWithSelector",
+                  "supplementaryInformation": "[\"Left\", \"Right\", \"Confirm\", \"Back\"]"
+                }
+              ],
+              "objectGroups": [],
+              "description": "Simulate a key or a button pressed by the player (\"Left\", \"Right\", \"Confirm\", \"Back\"), like the default controls do. Use it to choose other keys or buttons (uncheck \"Default controls\" to use only this action), or to move the highlight from the events.",
+              "group": "Controls"
+            },
+            {
+              "fullName": "Selection moved",
+              "functionType": "Condition",
+              "name": "IsSelectionMoved",
+              "sentence": "The selection of _PARAM0_ moved",
+              "events": [
+                {
+                  "type": "BuiltinCommonInstructions::Standard",
+                  "conditions": [
+                    {
+                      "type": {
+                        "value": "BooleanVariable"
+                      },
+                      "parameters": [
+                        "IsSelectionMoved",
+                        "True",
+                        ""
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": {
+                        "value": "SetReturnBoolean"
+                      },
+                      "parameters": [
+                        "True"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "parameters": [
+                {
+                  "description": "Object",
+                  "name": "Object",
+                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
+                  "type": "object"
+                }
+              ],
+              "objectGroups": [],
+              "description": "Check if the highlight moved to the other button during the previous frame: with the keyboard, a gamepad, the mouse, the action \"Simulate a dialog input\" or the action \"Highlighted button\". Opening the dialog does not move it. Useful to play a sound.",
+              "group": "Controls"
+            },
+            {
+              "description": "the highlighted button: 0 for the \"Yes\" button, 1 for the \"No\" button. It is chosen when Enter, Space or the A button of a gamepad is pressed.",
+              "fullName": "Highlighted button",
+              "functionType": "ExpressionAndCondition",
+              "group": "Controls",
               "name": "ActiveButtonById",
-              "private": true,
               "sentence": "the highlighted button",
               "events": [
                 {
@@ -22698,9 +24183,7 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "ActiveButtonById",
-              "group": "Dialog Box configuration",
               "name": "SetActiveButtonById",
-              "private": true,
               "sentence": "",
               "events": [
                 {
@@ -22714,149 +24197,7 @@
                       "parameters": [
                         "HighlightedButtonIndex",
                         "=",
-                        "mod(Value, SceneInstancesCount(Buttons))"
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "BuiltinCommonInstructions::Standard",
-                  "conditions": [
-                    {
-                      "type": {
-                        "value": "VarObjet"
-                      },
-                      "parameters": [
-                        "Buttons",
-                        "ID",
-                        "=",
-                        "HighlightedButtonIndex"
-                      ]
-                    }
-                  ],
-                  "actions": [
-                    {
-                      "type": {
-                        "value": "EffectCapability::EffectBehavior::EnableEffect"
-                      },
-                      "parameters": [
-                        "Buttons",
-                        "Effect",
-                        "\"OutlineEffect\"",
-                        "yes"
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "BuiltinCommonInstructions::Standard",
-                  "conditions": [
-                    {
-                      "type": {
-                        "value": "VarObjet"
-                      },
-                      "parameters": [
-                        "Buttons",
-                        "ID",
-                        "!=",
-                        "HighlightedButtonIndex"
-                      ]
-                    }
-                  ],
-                  "actions": [
-                    {
-                      "type": {
-                        "value": "EffectCapability::EffectBehavior::EnableEffect"
-                      },
-                      "parameters": [
-                        "Buttons",
-                        "Effect",
-                        "\"OutlineEffect\"",
-                        "no"
-                      ]
-                    }
-                  ]
-                }
-              ],
-              "parameters": [
-                {
-                  "description": "Object",
-                  "name": "Object",
-                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
-                  "type": "object"
-                }
-              ],
-              "objectGroups": []
-            },
-            {
-              "description": "the text shown by the dialog.",
-              "fullName": "Text message",
-              "functionType": "ExpressionAndCondition",
-              "group": "Dialog Box configuration",
-              "name": "TextMessage",
-              "private": true,
-              "sentence": "the text",
-              "events": [
-                {
-                  "type": "BuiltinCommonInstructions::Standard",
-                  "conditions": [],
-                  "actions": [
-                    {
-                      "type": {
-                        "value": "SetReturnString"
-                      },
-                      "parameters": [
-                        "TextMessage"
-                      ]
-                    }
-                  ]
-                }
-              ],
-              "expressionType": {
-                "type": "string"
-              },
-              "parameters": [
-                {
-                  "description": "Object",
-                  "name": "Object",
-                  "supplementaryInformation": "TwoChoicesDialogBoxes::TwoChoicesDialogBox",
-                  "type": "object"
-                }
-              ],
-              "objectGroups": []
-            },
-            {
-              "fullName": "",
-              "functionType": "ActionWithOperator",
-              "getterName": "TextMessage",
-              "group": "Dialog Box configuration",
-              "name": "SetTextMessage",
-              "private": true,
-              "sentence": "",
-              "events": [
-                {
-                  "type": "BuiltinCommonInstructions::Standard",
-                  "conditions": [],
-                  "actions": [
-                    {
-                      "type": {
-                        "value": "SetStringVariable"
-                      },
-                      "parameters": [
-                        "TextMessage",
-                        "=",
-                        "Value"
-                      ]
-                    },
-                    {
-                      "type": {
-                        "value": "TextContainerCapability::TextContainerBehavior::SetValue"
-                      },
-                      "parameters": [
-                        "Dialogue",
-                        "Text",
-                        "=",
-                        "TextMessage"
+                        "mod(round(Value), 2)"
                       ]
                     }
                   ]
@@ -22873,49 +24214,13 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "onCreated"
-              },
-              {
-                "functionName": "doStepPostEvents"
-              },
-              {
-                "functionName": "onHotReloading"
-              },
-              {
-                "functionName": "IsYesClicked"
-              },
-              {
-                "functionName": "IsNoClicked"
-              },
-              {
-                "folderName": "Dialog Box configuration",
-                "children": [
-                  {
-                    "functionName": "ActiveButtonById"
-                  },
-                  {
-                    "functionName": "SetActiveButtonById"
-                  },
-                  {
-                    "functionName": "TextMessage"
-                  },
-                  {
-                    "functionName": "SetTextMessage"
-                  }
-                ]
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "Default message. Continue?",
               "type": "MultilineString",
               "label": "Message",
-              "name": "TextMessage"
+              "name": "TextMessage",
+              "description": "Change it during the game with the action \"Message\" (or the actions of the text)."
             },
             {
               "value": "0",
@@ -22928,7 +24233,7 @@
             {
               "value": "true",
               "type": "Boolean",
-              "label": "Cancel with Escape key",
+              "label": "Choose \"No\" with Escape (or the B button of a gamepad)",
               "description": "Enable or disable the escape key to close the dialog.",
               "name": "EnableEscape"
             },
@@ -22970,40 +24275,126 @@
             {
               "value": "",
               "type": "Resource",
-              "label": "Sound at hovering",
+              "label": "Sound when the selection moves",
               "extraInformation": [
                 "audio"
               ],
               "choices": [],
               "name": "HoveredSound"
+            },
+            {
+              "value": "",
+              "type": "Boolean",
+              "label": "Hide the dialog when a button is chosen",
+              "name": "ShouldHideOnChoice"
+            },
+            {
+              "value": "true",
+              "type": "Boolean",
+              "label": "Default controls",
+              "description": "Arrows or W, A, S, D, Tab (D-pad or left stick) to highlight a button, Enter or Space (A) to choose it, Escape (B) to choose \"No\". Uncheck it to use only the action \"Simulate a dialog input\".",
+              "group": "Controls",
+              "name": "ShouldUseDefaultControls"
+            },
+            {
+              "value": "",
+              "type": "Boolean",
+              "label": "",
+              "hidden": true,
+              "name": "IsYesChosen"
+            },
+            {
+              "value": "",
+              "type": "Boolean",
+              "label": "",
+              "hidden": true,
+              "name": "IsNoChosen"
+            },
+            {
+              "value": "",
+              "type": "Boolean",
+              "label": "",
+              "hidden": true,
+              "name": "IsSelectionMoved"
+            },
+            {
+              "value": "",
+              "type": "Boolean",
+              "label": "",
+              "hidden": true,
+              "name": "WasNavigable"
+            },
+            {
+              "value": "0",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "LastHighlightedButtonIndex"
+            },
+            {
+              "value": "-1",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "HoveredButtonId"
+            },
+            {
+              "value": "-1",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "LastHoveredButtonId"
+            },
+            {
+              "value": "",
+              "type": "String",
+              "label": "",
+              "hidden": true,
+              "name": "Inputs"
+            },
+            {
+              "value": "",
+              "type": "String",
+              "label": "",
+              "hidden": true,
+              "name": "SimulatedInputs"
+            },
+            {
+              "value": "",
+              "type": "String",
+              "label": "",
+              "hidden": true,
+              "name": "StickDirection"
+            },
+            {
+              "value": "0",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "SelectorMarginLeft"
+            },
+            {
+              "value": "0",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "SelectorMarginTop"
+            },
+            {
+              "value": "0",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "SelectorMarginRight"
+            },
+            {
+              "value": "0",
+              "type": "Number",
+              "label": "",
+              "hidden": true,
+              "name": "SelectorMarginBottom"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "TextMessage"
-              },
-              {
-                "propertyName": "HighlightedButtonIndex"
-              },
-              {
-                "propertyName": "EnableEscape"
-              },
-              {
-                "propertyName": "LabelButtonID0"
-              },
-              {
-                "propertyName": "LabelButtonID1"
-              },
-              {
-                "propertyName": "_PropertyMapping"
-              },
-              {
-                "propertyName": "HoveredSound"
-              }
-            ]
-          },
           "variants": [
             {
               "areaMaxX": 600,
@@ -23122,6 +24513,13 @@
                       "rightEdgeAnchor": 2,
                       "topEdgeAnchor": 1,
                       "useLegacyBottomAndRightAnchors": false
+                    },
+                    {
+                      "name": "InterfaceElement",
+                      "type": "InterfaceElement::InterfaceElement",
+                      "blocksPointer": true,
+                      "isModal": true,
+                      "focusParentCustomObject": true
                     }
                   ]
                 },
@@ -23155,6 +24553,22 @@
                     "wordWrap": true,
                     "verticalTextAlignment": "top"
                   }
+                },
+                {
+                  "assetStoreId": "",
+                  "bottomMargin": 6,
+                  "height": 36,
+                  "leftMargin": 6,
+                  "name": "Selector",
+                  "rightMargin": 6,
+                  "texture": "",
+                  "tiled": false,
+                  "type": "PanelSpriteObject::PanelSprite",
+                  "width": 36,
+                  "variables": [],
+                  "effects": [],
+                  "behaviors": [],
+                  "topMargin": 6
                 }
               ],
               "objectsFolderStructure": {
@@ -23171,6 +24585,9 @@
                   },
                   {
                     "objectName": "NoButton"
+                  },
+                  {
+                    "objectName": "Selector"
                   }
                 ]
               },
@@ -23424,6 +24841,13 @@
                       "rightEdgeAnchor": 2,
                       "topEdgeAnchor": 1,
                       "useLegacyBottomAndRightAnchors": false
+                    },
+                    {
+                      "name": "InterfaceElement",
+                      "type": "InterfaceElement::InterfaceElement",
+                      "blocksPointer": true,
+                      "isModal": true,
+                      "focusParentCustomObject": true
                     }
                   ]
                 },
@@ -23457,6 +24881,22 @@
                     "wordWrap": true,
                     "verticalTextAlignment": "top"
                   }
+                },
+                {
+                  "assetStoreId": "",
+                  "bottomMargin": 6,
+                  "height": 36,
+                  "leftMargin": 6,
+                  "name": "Selector",
+                  "rightMargin": 6,
+                  "texture": "",
+                  "tiled": false,
+                  "type": "PanelSpriteObject::PanelSprite",
+                  "width": 36,
+                  "variables": [],
+                  "effects": [],
+                  "behaviors": [],
+                  "topMargin": 6
                 }
               ],
               "objectsFolderStructure": {
@@ -23473,6 +24913,9 @@
                   },
                   {
                     "objectName": "NoButton"
+                  },
+                  {
+                    "objectName": "Selector"
                   }
                 ]
               },
@@ -23597,6 +25040,16 @@
             }
           ]
         }
+      ],
+      "requiredExtensions": [
+        {
+          "extensionName": "Gamepads",
+          "extensionVersion": "0.9.3"
+        },
+        {
+          "extensionName": "PanelSpriteButton",
+          "extensionVersion": "2.3.0"
+        }
       ]
     },
     {
@@ -23655,6 +25108,11 @@
           "name": "ButtonFSM",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "use any sprite as a clickable button",
+            "detect clicks, hover and press on an object",
+            "menu button made from an image"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -24862,6 +26320,11 @@
           "name": "ButtonObjectEffects",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "enable an outline or glow on hovered buttons",
+            "visual effect for the pressed state",
+            "show which button is selected with an effect"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -25467,6 +26930,11 @@
           "name": "ButtonAnimationName",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button changes animation when hovered or pressed",
+            "sprite used as a button with idle, hover and pressed states",
+            "animated menu buttons from sprites"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -25981,6 +27449,11 @@
           "name": "ButtonObjectEffectTween",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button glows or changes effect when hovered",
+            "animated effect on button press",
+            "smoothly animated outline on hover"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -28034,6 +29507,11 @@
           "name": "ButtonScaleTween",
           "objectType": "",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button grows when hovered and shrinks when pressed",
+            "bouncy menu buttons",
+            "button press animation"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -29465,6 +30943,11 @@
           "name": "ButtonColorTintTween",
           "objectType": "Sprite",
           "previewIconUrl": "",
+          "searchPhrases": [
+            "button tints when hovered",
+            "color feedback on UI buttons",
+            "smooth highlight of the hovered button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -30892,7 +32375,6 @@
     {
       "author": "Bouh",
       "category": "Input",
-      "dimension": "",
       "extensionNamespace": "",
       "fullName": "Gamepads (controllers)",
       "gdevelopVersion": ">=5.5.222",
@@ -30901,7 +32383,7 @@
       "name": "Gamepads",
       "previewIconUrl": "https://resources.gdevelop-app.com/assets/Icons/gamepad-variant-outline.svg",
       "shortDescription": "Gamepad/controller support: buttons, sticks, triggers, vibration. Mapper behaviors for 2D/3D.",
-      "version": "0.9.1",
+      "version": "0.9.3",
       "description": [
         "Add support for gamepads (or other physical controllers).",
         "",
@@ -30929,6 +32411,12 @@
         "platformer",
         "platform",
         "top-down"
+      ],
+      "searchPhrases": [
+        "gamepad or controller support",
+        "read buttons and sticks of an Xbox or PlayStation controller",
+        "vibrate the controller",
+        "local multiplayer with several gamepads"
       ],
       "authorIds": [
         "2OwwM8ToR9dx9RJ2sAKTcrLmCB92",
@@ -33117,114 +34605,19 @@
           "objectGroups": []
         }
       ],
-      "eventsFunctionsFolderStructure": {
-        "folderName": "__ROOT",
-        "children": [
-          {
-            "functionName": "onFirstSceneLoaded"
-          },
-          {
-            "functionName": "onSceneLoaded"
-          },
-          {
-            "functionName": "onScenePostEvents"
-          },
-          {
-            "functionName": "AcceleratedSpeed"
-          },
-          {
-            "functionName": "TriggerPressure"
-          },
-          {
-            "functionName": "StickForce"
-          },
-          {
-            "functionName": "StickRotationValue"
-          },
-          {
-            "functionName": "StickAngle"
-          },
-          {
-            "functionName": "AxisValue"
-          },
-          {
-            "functionName": "StickForceX"
-          },
-          {
-            "functionName": "StickForceY"
-          },
-          {
-            "functionName": "C_Button_released"
-          },
-          {
-            "functionName": "IsButtonJustPressed"
-          },
-          {
-            "functionName": "LastButtonID"
-          },
-          {
-            "functionName": "C_Any_Button_pressed"
-          },
-          {
-            "functionName": "LastButtonString"
-          },
-          {
-            "functionName": "GamepadCount"
-          },
-          {
-            "functionName": "C_Button_pressed"
-          },
-          {
-            "functionName": "Deadzone"
-          },
-          {
-            "functionName": "A_Set_deadzone"
-          },
-          {
-            "functionName": "C_Axis_pushed"
-          },
-          {
-            "functionName": "ConnectedGamepadsCount"
-          },
-          {
-            "functionName": "GamepadType"
-          },
-          {
-            "functionName": "C_Controller_type"
-          },
-          {
-            "functionName": "C_Controller_X_is_connected"
-          },
-          {
-            "functionName": "A_Vibrate_controller"
-          },
-          {
-            "functionName": "A_Advanced_Vibration_Controller"
-          },
-          {
-            "functionName": "A_Change_Vibration_Magnitude"
-          },
-          {
-            "functionName": "C_any_button_released"
-          },
-          {
-            "functionName": "WeakVibrationMagnitude"
-          },
-          {
-            "functionName": "StrongVibrationMagnitude"
-          }
-        ]
-      },
       "eventsBasedBehaviors": [
         {
           "description": "Control a platformer character with a gamepad.",
           "fullName": "Platformer gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "PlatformerGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "control a 2D platformer character with a gamepad",
+            "controller support for a platformer",
+            "jump with a gamepad button"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -33707,14 +35100,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -33795,44 +35180,20 @@
               "name": "JumpButton"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "PlatformerCharacter"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "folderName": "Controls",
-                "children": [
-                  {
-                    "propertyName": "UseArrows"
-                  },
-                  {
-                    "propertyName": "UseLeftStick"
-                  },
-                  {
-                    "propertyName": "UseRightStick"
-                  },
-                  {
-                    "propertyName": "JumpButton"
-                  }
-                ]
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         },
         {
           "description": "Control a 3D physics character with a gamepad.",
           "fullName": "3D platformer gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "Platformer3DGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "control a 3D platformer character with a gamepad",
+            "controller support for a 3D character",
+            "jump with a gamepad button in 3D"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -33944,14 +35305,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -34028,38 +35381,20 @@
               "name": "JumpButton"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "PhysicsCharacter3D"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "folderName": "Controls",
-                "children": [
-                  {
-                    "propertyName": "JoystickIdentifier"
-                  },
-                  {
-                    "propertyName": "JumpButton"
-                  }
-                ]
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         },
         {
           "description": "Control a 3D physics character with a gamepad.",
           "fullName": "3D shooter gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "Shooter3DGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "control a first or third person shooter with a gamepad",
+            "twin stick movement and aim in 3D",
+            "controller for a 3D shooter"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -34160,14 +35495,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -34261,41 +35588,20 @@
               "name": "JumpButton"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "PhysicsCharacter3D"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "folderName": "Controls",
-                "children": [
-                  {
-                    "propertyName": "WalkStick"
-                  },
-                  {
-                    "propertyName": "CameraStick"
-                  },
-                  {
-                    "propertyName": "JumpButton"
-                  }
-                ]
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         },
         {
           "description": "Control camera rotations with a gamepad.",
           "fullName": "First person camera gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "FirstPersonGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "look around with a gamepad stick in first person",
+            "controller camera for an FPS",
+            "right stick aims the view"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -34535,7 +35841,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "HorizontalRotationSpeedMax",
-              "group": "First person camera gamepad mapper horizontal rotation configuration",
               "name": "SetHorizontalRotationSpeedMax",
               "sentence": "",
               "events": [
@@ -34616,7 +35921,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "HorizontalRotationAcceleration",
-              "group": "First person camera gamepad mapper horizontal rotation configuration",
               "name": "SetHorizontalRotationAcceleration",
               "sentence": "",
               "events": [
@@ -34697,7 +36001,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "HorizontalRotationDeceleration",
-              "group": "First person camera gamepad mapper horizontal rotation configuration",
               "name": "SetHorizontalRotationDeceleration",
               "sentence": "",
               "events": [
@@ -34778,7 +36081,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "VerticalRotationSpeedMax",
-              "group": "First person camera gamepad mapper vertical rotation configuration",
               "name": "SetVerticalRotationSpeedMax",
               "sentence": "",
               "events": [
@@ -34859,7 +36161,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "VerticalRotationAcceleration",
-              "group": "First person camera gamepad mapper vertical rotation configuration",
               "name": "SetVerticalRotationAcceleration",
               "sentence": "",
               "events": [
@@ -34940,7 +36241,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "VerticalRotationDeceleration",
-              "group": "First person camera gamepad mapper vertical rotation configuration",
               "name": "SetVerticalRotationDeceleration",
               "sentence": "",
               "events": [
@@ -35021,7 +36321,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "VerticalAngleMin",
-              "group": "First person camera gamepad mapper vertical rotation configuration",
               "name": "SetVerticalAngleMin",
               "sentence": "",
               "events": [
@@ -35102,7 +36401,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "VerticalAngleMax",
-              "group": "First person camera gamepad mapper vertical rotation configuration",
               "name": "SetVerticalAngleMax",
               "sentence": "",
               "events": [
@@ -35183,7 +36481,6 @@
               "fullName": "",
               "functionType": "ActionWithOperator",
               "getterName": "OffsetZ",
-              "group": "First person camera gamepad mapper position configuration",
               "name": "SetOffsetZ",
               "sentence": "",
               "events": [
@@ -35220,91 +36517,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              },
-              {
-                "folderName": "Layers and cameras",
-                "children": [
-                  {
-                    "functionName": "LookFromObjectEyes"
-                  }
-                ]
-              },
-              {
-                "folderName": "First person camera gamepad mapper horizontal rotation configuration",
-                "children": [
-                  {
-                    "functionName": "HorizontalRotationSpeedMax"
-                  },
-                  {
-                    "functionName": "SetHorizontalRotationSpeedMax"
-                  },
-                  {
-                    "functionName": "HorizontalRotationAcceleration"
-                  },
-                  {
-                    "functionName": "SetHorizontalRotationAcceleration"
-                  },
-                  {
-                    "functionName": "HorizontalRotationDeceleration"
-                  },
-                  {
-                    "functionName": "SetHorizontalRotationDeceleration"
-                  }
-                ]
-              },
-              {
-                "folderName": "First person camera gamepad mapper vertical rotation configuration",
-                "children": [
-                  {
-                    "functionName": "VerticalRotationSpeedMax"
-                  },
-                  {
-                    "functionName": "SetVerticalRotationSpeedMax"
-                  },
-                  {
-                    "functionName": "VerticalRotationAcceleration"
-                  },
-                  {
-                    "functionName": "SetVerticalRotationAcceleration"
-                  },
-                  {
-                    "functionName": "VerticalRotationDeceleration"
-                  },
-                  {
-                    "functionName": "SetVerticalRotationDeceleration"
-                  },
-                  {
-                    "functionName": "VerticalAngleMin"
-                  },
-                  {
-                    "functionName": "SetVerticalAngleMin"
-                  },
-                  {
-                    "functionName": "VerticalAngleMax"
-                  },
-                  {
-                    "functionName": "SetVerticalAngleMax"
-                  }
-                ]
-              },
-              {
-                "folderName": "First person camera gamepad mapper position configuration",
-                "children": [
-                  {
-                    "functionName": "OffsetZ"
-                  },
-                  {
-                    "functionName": "SetOffsetZ"
-                  }
-                ]
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -35423,78 +36635,20 @@
               "name": "CurrentRotationSpeedY"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "Object3D"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "propertyName": "CameraStick"
-              },
-              {
-                "folderName": "Horizontal rotation",
-                "children": [
-                  {
-                    "propertyName": "HorizontalRotationSpeedMax"
-                  },
-                  {
-                    "propertyName": "HorizontalRotationAcceleration"
-                  },
-                  {
-                    "propertyName": "HorizontalRotationDeceleration"
-                  }
-                ]
-              },
-              {
-                "folderName": "Vertical rotation",
-                "children": [
-                  {
-                    "propertyName": "VerticalRotationSpeedMax"
-                  },
-                  {
-                    "propertyName": "VerticalRotationAcceleration"
-                  },
-                  {
-                    "propertyName": "VerticalRotationDeceleration"
-                  },
-                  {
-                    "propertyName": "VerticalAngleMin"
-                  },
-                  {
-                    "propertyName": "VerticalAngleMax"
-                  }
-                ]
-              },
-              {
-                "folderName": "Position",
-                "children": [
-                  {
-                    "propertyName": "OffsetZ"
-                  }
-                ]
-              },
-              {
-                "propertyName": "CurrentRotationSpeedZ"
-              },
-              {
-                "propertyName": "CurrentRotationSpeedY"
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         },
         {
           "description": "Control a 3D physics car with a gamepad.",
           "fullName": "3D car gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "PhysicsCar3DGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "drive a 3D car with a gamepad",
+            "controller support for a racing game",
+            "triggers to accelerate and brake"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -35777,14 +36931,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -35865,44 +37011,20 @@
               "name": "HandBrakeButton"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "PhysicsCar3D"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "folderName": "Controls",
-                "children": [
-                  {
-                    "propertyName": "UseArrows"
-                  },
-                  {
-                    "propertyName": "UseLeftStick"
-                  },
-                  {
-                    "propertyName": "UseRightStick"
-                  },
-                  {
-                    "propertyName": "HandBrakeButton"
-                  }
-                ]
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         },
         {
           "description": "Control a top-down character with a gamepad.",
           "fullName": "Top-down gamepad mapper",
-          "helpPath": "",
-          "iconUrl": "",
+          "isSynchronizedOverNetworkByDefault": false,
           "name": "TopDownGamepadMapper",
           "objectType": "",
-          "previewIconUrl": "",
           "quickCustomizationVisibility": "hidden",
+          "searchPhrases": [
+            "control a top-down character with a gamepad",
+            "move in 8 directions with a stick",
+            "controller for a top-down game"
+          ],
           "eventsFunctions": [
             {
               "fullName": "",
@@ -36479,14 +37601,6 @@
               "objectGroups": []
             }
           ],
-          "eventsFunctionsFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "functionName": "doStepPreEvents"
-              }
-            ]
-          },
           "propertyDescriptors": [
             {
               "value": "",
@@ -36547,34 +37661,7 @@
               "name": "StickMode"
             }
           ],
-          "propertiesFolderStructure": {
-            "folderName": "__ROOT",
-            "children": [
-              {
-                "propertyName": "TopDownMovement"
-              },
-              {
-                "propertyName": "GamepadIdentifier"
-              },
-              {
-                "folderName": "Controls",
-                "children": [
-                  {
-                    "propertyName": "UseArrows"
-                  },
-                  {
-                    "propertyName": "UseLeftStick"
-                  },
-                  {
-                    "propertyName": "UseRightStick"
-                  },
-                  {
-                    "propertyName": "StickMode"
-                  }
-                ]
-              }
-            ]
-          }
+          "sharedPropertyDescriptors": []
         }
       ],
       "eventsBasedObjects": []

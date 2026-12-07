@@ -203,30 +203,59 @@ const sortedStartingPointConfigs = [
   {
     slug: 'starting-platformer',
     pixelArtSlug: 'starting-platformer-pixel',
-    title: 'Platformer',
+    title: 'Platformer Controls',
   },
   {
     slug: 'starting-top-down',
     pixelArtSlug: 'starting-top-down-pixel',
-    title: 'Top-down',
+    title: 'Top-down Controls',
   },
   {
     slug: 'starting-physics',
     pixelArtSlug: 'starting-physics-pixel',
-    title: 'Physics',
+    title: 'Physics Controls',
   },
-  { slug: 'starting-3D-platformer', title: '3D Platformer' },
-  { slug: 'starting-first-person', title: '3D First Person' },
-  { slug: 'starting-3d-driving', title: '3D Driving' },
+  { slug: 'starting-3D-platformer', title: '3D Platformer Controls' },
+  { slug: 'starting-first-person', title: '3D First Person Controls' },
+  { slug: 'starting-3d-driving', title: '3D Driving Controls' },
   {
     slug: 'starting-point-and-click',
     pixelArtSlug: 'starting-point-and-click-pixel',
-    title: 'Point and Click',
+    title: 'Point and Click Controls',
   },
 ];
 const sortedStartingPointSlugs = new Set(
   sortedStartingPointConfigs.map(({ slug }) => slug)
 );
+// Starting points that only set up the controls, without any game rules.
+const basicControlsStartingPointSlugs = new Set([
+  'starting-3d-driving',
+  'starting-3d-flight-sim',
+  'starting-3D-platformer',
+  'starting-card-game',
+  'starting-first-person',
+  'starting-physics',
+  'starting-physics-pixel',
+  'starting-platformer',
+  'starting-platformer-pixel',
+  'starting-point-and-click',
+  'starting-point-and-click-pixel',
+  'starting-top-down',
+  'starting-top-down-pixel',
+]);
+// The choices of the "Complexity" filter of the editor, in their order. An
+// example is given a complexity by the tag in its TAGS.md file.
+const complexities = [
+  { id: 'starter', label: 'Starters', tag: 'starter' },
+  {
+    id: 'expanded-starter',
+    label: 'Expanded starters',
+    tag: 'expanded-starter',
+  },
+  { id: 'full-game', label: 'Full games', tag: 'game' },
+  { id: 'technical-demo', label: 'Technical demos', tag: 'technical-demo' },
+];
+
 const sortedStartingPointPixelArtSlugs = new Set(
   sortedStartingPointConfigs
     .filter(({ pixelArtSlug }) => !!pixelArtSlug)
@@ -291,6 +320,9 @@ const getStaticTags = (exampleSlug) => {
 
   if (sortedStartingPointSlugs.has(exampleSlug))
     staticTags.push('Starting point');
+
+  if (basicControlsStartingPointSlugs.has(exampleSlug))
+    staticTags.push('Basic controls');
 
   return staticTags;
 };
@@ -494,6 +526,33 @@ const extractExamples = async (
           ? 'expert'
           : undefined;
 
+        const exampleComplexities = complexities.filter(({ tag }) =>
+          fileWithMetadata.tags.includes(tag)
+        );
+        if (exampleComplexities.length > 1) {
+          errors.push(
+            new Error(
+              `${gameFolderPath} has more than one complexity tag in its TAGS.md file (${exampleComplexities
+                .map(({ tag }) => tag)
+                .join(', ')}).`
+            )
+          );
+          return null;
+        }
+        if (slug.startsWith('starting-') && exampleComplexities.length === 0) {
+          errors.push(
+            new Error(
+              `${gameFolderPath} is a starter: its TAGS.md file must contain one of these tags: ${complexities
+                .map(({ tag }) => tag)
+                .join(', ')}.`
+            )
+          );
+          return null;
+        }
+        const complexity = exampleComplexities[0]
+          ? exampleComplexities[0].id
+          : undefined;
+
         const authorIds = project.getAuthorIds().toJSArray();
 
         const resourceErrors = await checkProjectResourceFiles(
@@ -522,6 +581,7 @@ const extractExamples = async (
           tags,
           codeSizeLevel,
           difficultyLevel,
+          complexity,
           usedExtensions,
           eventsBasedExtensions,
           previewImageUrls: getPreviewImageUrls(gameFolderPath, allFiles),
@@ -664,6 +724,7 @@ const generateSortedShortHeaders = (allExamples) => {
       authorIds: example.authorIds,
       tags: example.tags,
       difficultyLevel: example.difficultyLevel,
+      complexity: example.complexity,
       gdevelopVersion: example.gdevelopVersion,
       codeSizeLevel: example.codeSizeLevel,
     }))
@@ -1028,6 +1089,7 @@ const generateThemedStarters = async (
         {
           allTags: [],
           tagsTree: [],
+          complexities: complexities.map(({ id, label }) => ({ id, label })),
           defaultTags: Object.values(platformExtensionsMap)
             .map((platformExtension) => platformExtension.getFullName())
             // Ensure we only show by default tags that actually have examples for them.

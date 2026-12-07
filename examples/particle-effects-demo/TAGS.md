@@ -1,1 +1,1 @@
-simple
+simple, technical-demo

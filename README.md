@@ -35,6 +35,21 @@ If you know how to create _Pull Requests_, you can also clone this repository an
 
 To add a game to the homepage the game have to be listed in the `scripts/generate-database.js` file.
 
+### Complexity filter
+
+The choices of the "Complexity" filter of the editor are the `complexities` list of [`scripts/generate-database.js`](scripts/generate-database.js), published in `filters.json`. An example gets a complexity from the tag in its `TAGS.md` file:
+
+| Tag                | Complexity        |
+| ------------------ | ----------------- |
+| `starter`          | Starters          |
+| `expanded-starter` | Expanded starters |
+| `game`             | Full games        |
+| `technical-demo`   | Technical demos   |
+
+An example can have one of these tags at most. An example in a `starting-` folder must have one: the build fails otherwise.
+
+To add a choice to the filter, add it to the `complexities` list and tag the examples: no new version of the editor is needed. Its label is shown in English until the editor has a translation for it.
+
 ### Theme slots
 
 A *theme* replaces the placeholder art of a 3D starter with a coherent set of
@@ -121,6 +136,12 @@ is neither mapped to a slot nor listed in ignoredObjects in theme-slots.json.
 - **List in `ignoredObjects`** what is not meant to be seen as art: the camera
   anchor cube, an invisible collision helper, the faceless player of a first
   person game.
+- **Turn a mapped model with the angle of its instances, never with the
+  rotation of its object.** A theme model replaces the object's rotation with
+  its own, which makes it face the same way as the placeholder at rotation 0.
+  A placeholder turned by its object (a monster given a Z rotation of 90 to
+  face the player) is drawn facing the player, and every theme model then
+  faces sideways.
 
 Renaming or removing an object makes the build fail the same way on the entry
 that no longer matches: fix or delete the line it names. HUD sprites, fonts and
