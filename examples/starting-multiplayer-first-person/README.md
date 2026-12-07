@@ -1,0 +1,3 @@
+# 3D Multiplayer First Person
+
+A 3D physics-based first-person game where the player can look around and turn using the game camera, as well as jump and fall within the environment. The scene includes a ground surface to walk on, solid platforms the player can land on and cannot pass through, and a pushable physics box that reacts realistically when the player pushes it. The multiplayer is handled by GDevelop's built-in multiplayer lobbies and behaviors, and the game supports both keyboard/mouse controls and mobile touch controls.

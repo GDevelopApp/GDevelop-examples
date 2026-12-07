@@ -1,0 +1,3 @@
+# 3D Multiplayer Driving
+
+A 3D multiplayer car driving game with a third-person camera view. The player accelerates and steers using keyboard or mobile controls. The car uses physics-based movement and can collide with other physics obstacles in the 3D environment. The multiplayer is handled by GDevelop's built-in multiplayer lobbies and behaviors, with both players controlling their own car, handling both touchscreen and keyboard controls.
