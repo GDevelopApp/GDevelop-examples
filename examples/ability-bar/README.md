@@ -1,6 +1,6 @@
 # Ability bar
 
-An interactive arena showcase of the **AbilityBar** extension featuring both a horizontal **Ability Bar** and a side-docked **Vertical Ability Bar**.
+An interactive arena showcase of the **Ability bar** extension featuring both a horizontal **Ability Bar** and a side-docked **Vertical Ability Bar**.
 
 - **Flame Slash (1)** & **Chain Bolt (2)**: Standard cooldown abilities with vertical sweep overlays, countdown numbers, and ready flash.
 - **Shadow Dash (3)**: Multi-charge ability (3 charges) that recharges automatically one charge at a time.
