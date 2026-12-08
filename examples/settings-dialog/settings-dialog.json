@@ -11305,7 +11305,7 @@
            "parameters": [
             "Object",
             "yes",
-            "no"
+            ""
            ]
           },
           {
@@ -11351,8 +11351,8 @@
            },
            "parameters": [
             "Object",
-            "SwitchFSM",
-            "no"
+            "no",
+            ""
            ]
           },
           {
@@ -24318,6 +24318,26 @@
        "label": "",
        "name": "IsFocusVisible",
        "hidden": true
+      },
+      {
+       "name": "NeedsHotReloadRefresh",
+       "type": "Boolean",
+       "value": "false",
+       "label": "NeedsHotReloadRefresh",
+       "description": "",
+       "group": "",
+       "hidden": true,
+       "extraInformation": []
+      },
+      {
+       "name": "ReusedButton",
+       "type": "Boolean",
+       "value": "false",
+       "label": "ReusedButton",
+       "description": "",
+       "group": "",
+       "hidden": true,
+       "extraInformation": []
       }
      ],
      "searchPhrases": [
@@ -25170,6 +25190,176 @@
       {
        "fullName": "",
        "functionType": "Action",
+       "name": "onHotReloading",
+       "sentence": "",
+       "events": [
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [],
+         "actions": [
+          {
+           "type": {
+            "value": "TextContainerCapability::TextContainerBehavior::SetValue"
+           },
+           "parameters": [
+            "Title",
+            "Text",
+            "=",
+            "TitleText"
+           ]
+          },
+          {
+           "type": {
+            "value": "SetBooleanVariable"
+           },
+           "parameters": [
+            "NeedsHotReloadRefresh",
+            "True",
+            ""
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "IsOpen",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "ShouldDarkenScreen",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "SceneInstancesCount"
+           },
+           "parameters": [
+            "",
+            "Backdrop",
+            "=",
+            "0"
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Create"
+           },
+           "parameters": [
+            "",
+            "Backdrop",
+            "-4000",
+            "-4000",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "ResizableCapability::ResizableBehavior::SetSize"
+           },
+           "parameters": [
+            "Backdrop",
+            "Resizable",
+            "8000 + Object.Width()",
+            "8000 + Object.Height()"
+           ]
+          },
+          {
+           "type": {
+            "value": "SetZOrder"
+           },
+           "parameters": [
+            "Backdrop",
+            "=",
+            "-100"
+           ]
+          },
+          {
+           "type": {
+            "value": "OpacityCapability::OpacityBehavior::SetValue"
+           },
+           "parameters": [
+            "Backdrop",
+            "Opacity",
+            "=",
+            "140"
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BuiltinCommonInstructions::Or"
+           },
+           "parameters": [],
+           "subInstructions": [
+            {
+             "type": {
+              "value": "BooleanVariable"
+             },
+             "parameters": [
+              "IsOpen",
+              "False",
+              ""
+             ]
+            },
+            {
+             "type": {
+              "value": "BooleanVariable"
+             },
+             "parameters": [
+              "ShouldDarkenScreen",
+              "False",
+              ""
+             ]
+            }
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Delete"
+           },
+           "parameters": [
+            "Backdrop",
+            ""
+           ]
+          }
+         ]
+        }
+       ],
+       "parameters": [
+        {
+         "description": "Object",
+         "name": "Object",
+         "supplementaryInformation": "PauseMenu::PauseDialog",
+         "type": "object"
+        }
+       ],
+       "objectGroups": []
+      },
+      {
+       "fullName": "",
+       "functionType": "Action",
        "name": "onDestroy",
        "sentence": "",
        "events": [
@@ -25226,6 +25416,46 @@
        "name": "doStepPreEvents",
        "sentence": "",
        "events": [
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "NeedsHotReloadRefresh",
+            "True",
+            ""
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "SetBooleanVariable"
+           },
+           "parameters": [
+            "NeedsHotReloadRefresh",
+            "False",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "PauseMenu::PauseDialog::SetButtons"
+           },
+           "parameters": [
+            "Object",
+            "ResumeText",
+            "RestartText",
+            "OtherButtons",
+            "MainMenuText",
+            ""
+           ]
+          }
+         ]
+        },
         {
          "type": "BuiltinCommonInstructions::Comment",
          "color": {
@@ -28125,28 +28355,37 @@
          "actions": [],
          "events": [
           {
-           "type": "BuiltinCommonInstructions::Comment",
-           "color": {
-            "b": 109,
-            "g": 230,
-            "r": 255,
-            "textB": 0,
-            "textG": 0,
-            "textR": 0
-           },
-           "comment": "One button per label, from the model placed in the variant: Resume, Restart, the other buttons, Main menu."
-          },
-          {
            "type": "BuiltinCommonInstructions::Standard",
            "conditions": [],
            "actions": [
             {
              "type": {
-              "value": "Delete"
+              "value": "Hide"
+             },
+             "parameters": [
+              "Button"
+             ]
+            },
+            {
+             "type": {
+              "value": "SetStringObjectVariable"
              },
              "parameters": [
               "Button",
-              ""
+              "Kind",
+              "=",
+              "\"\""
+             ]
+            },
+            {
+             "type": {
+              "value": "SetStringObjectVariable"
+             },
+             "parameters": [
+              "Button",
+              "Label",
+              "=",
+              "\"\""
              ]
             },
             {
@@ -28175,81 +28414,212 @@
              ]
             }
            ],
-           "actions": [
+           "actions": [],
+           "events": [
             {
-             "type": {
-              "value": "Create"
-             },
-             "parameters": [
-              "",
-              "Button",
-              "ButtonX",
-              "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "ResizableCapability::ResizableBehavior::SetSize"
-             },
-             "parameters": [
-              "Button",
-              "Resizable",
-              "ButtonWidth",
-              "ButtonHeight"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "NumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Show"
+               },
+               "parameters": [
+                "Button"
+               ]
+              },
+              {
+               "type": {
+                "value": "MettreXY"
+               },
+               "parameters": [
+                "Button",
+                "=",
+                "ButtonX",
+                "=",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)"
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "ResumeText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"Resume\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "ResumeText"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "True",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
-             },
-             "parameters": [
-              "Button",
-              "ResumeText",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "BooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Create"
+               },
+               "parameters": [
+                "",
+                "Button",
+                "ButtonX",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "ResumeText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetNumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"Resume\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "ResumeText"
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "SetNumberObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Index",
-              "=",
-              "ButtonCount"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Kind",
-              "=",
-              "\"Resume\""
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Label",
-              "=",
-              "ResumeText"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetNumberVariable"
-             },
-             "parameters": [
-              "ButtonCount",
-              "+",
-              "1"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetNumberVariable"
+               },
+               "parameters": [
+                "ButtonCount",
+                "+",
+                "1"
+               ]
+              }
              ]
             }
            ]
@@ -28268,81 +28638,212 @@
              ]
             }
            ],
-           "actions": [
+           "actions": [],
+           "events": [
             {
-             "type": {
-              "value": "Create"
-             },
-             "parameters": [
-              "",
-              "Button",
-              "ButtonX",
-              "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "ResizableCapability::ResizableBehavior::SetSize"
-             },
-             "parameters": [
-              "Button",
-              "Resizable",
-              "ButtonWidth",
-              "ButtonHeight"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "NumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Show"
+               },
+               "parameters": [
+                "Button"
+               ]
+              },
+              {
+               "type": {
+                "value": "MettreXY"
+               },
+               "parameters": [
+                "Button",
+                "=",
+                "ButtonX",
+                "=",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)"
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "RestartText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"Restart\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "RestartText"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "True",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
-             },
-             "parameters": [
-              "Button",
-              "RestartText",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "BooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Create"
+               },
+               "parameters": [
+                "",
+                "Button",
+                "ButtonX",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "RestartText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetNumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"Restart\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "RestartText"
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "SetNumberObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Index",
-              "=",
-              "ButtonCount"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Kind",
-              "=",
-              "\"Restart\""
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Label",
-              "=",
-              "RestartText"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetNumberVariable"
-             },
-             "parameters": [
-              "ButtonCount",
-              "+",
-              "1"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetNumberVariable"
+               },
+               "parameters": [
+                "ButtonCount",
+                "+",
+                "1"
+               ]
+              }
              ]
             }
            ]
@@ -28420,81 +28921,212 @@
                  ]
                 }
                ],
-               "actions": [
+               "actions": [],
+               "events": [
                 {
-                 "type": {
-                  "value": "Create"
-                 },
-                 "parameters": [
-                  "",
-                  "Button",
-                  "ButtonX",
-                  "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
-                  ""
+                 "type": "BuiltinCommonInstructions::Standard",
+                 "conditions": [],
+                 "actions": [
+                  {
+                   "type": {
+                    "value": "SetBooleanVariable"
+                   },
+                   "parameters": [
+                    "ReusedButton",
+                    "False",
+                    ""
+                   ]
+                  }
                  ]
                 },
                 {
-                 "type": {
-                  "value": "ResizableCapability::ResizableBehavior::SetSize"
-                 },
-                 "parameters": [
-                  "Button",
-                  "Resizable",
-                  "ButtonWidth",
-                  "ButtonHeight"
+                 "type": "BuiltinCommonInstructions::Standard",
+                 "conditions": [
+                  {
+                   "type": {
+                    "value": "NumberObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Index",
+                    "=",
+                    "ButtonCount"
+                   ]
+                  }
+                 ],
+                 "actions": [
+                  {
+                   "type": {
+                    "value": "Show"
+                   },
+                   "parameters": [
+                    "Button"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "MettreXY"
+                   },
+                   "parameters": [
+                    "Button",
+                    "=",
+                    "ButtonX",
+                    "=",
+                    "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "ResizableCapability::ResizableBehavior::SetSize"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Resizable",
+                    "ButtonWidth",
+                    "ButtonHeight"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+                   },
+                   "parameters": [
+                    "Button",
+                    "ParsedName",
+                    ""
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetStringObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Kind",
+                    "=",
+                    "\"Other\""
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetStringObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Label",
+                    "=",
+                    "ParsedName"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetBooleanVariable"
+                   },
+                   "parameters": [
+                    "ReusedButton",
+                    "True",
+                    ""
+                   ]
+                  }
                  ]
                 },
                 {
-                 "type": {
-                  "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
-                 },
-                 "parameters": [
-                  "Button",
-                  "ParsedName",
-                  ""
+                 "type": "BuiltinCommonInstructions::Standard",
+                 "conditions": [
+                  {
+                   "type": {
+                    "value": "BooleanVariable"
+                   },
+                   "parameters": [
+                    "ReusedButton",
+                    "False",
+                    ""
+                   ]
+                  }
+                 ],
+                 "actions": [
+                  {
+                   "type": {
+                    "value": "Create"
+                   },
+                   "parameters": [
+                    "",
+                    "Button",
+                    "ButtonX",
+                    "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
+                    ""
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "ResizableCapability::ResizableBehavior::SetSize"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Resizable",
+                    "ButtonWidth",
+                    "ButtonHeight"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+                   },
+                   "parameters": [
+                    "Button",
+                    "ParsedName",
+                    ""
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetNumberObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Index",
+                    "=",
+                    "ButtonCount"
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetStringObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Kind",
+                    "=",
+                    "\"Other\""
+                   ]
+                  },
+                  {
+                   "type": {
+                    "value": "SetStringObjectVariable"
+                   },
+                   "parameters": [
+                    "Button",
+                    "Label",
+                    "=",
+                    "ParsedName"
+                   ]
+                  }
                  ]
                 },
                 {
-                 "type": {
-                  "value": "SetNumberObjectVariable"
-                 },
-                 "parameters": [
-                  "Button",
-                  "Index",
-                  "=",
-                  "ButtonCount"
-                 ]
-                },
-                {
-                 "type": {
-                  "value": "SetStringObjectVariable"
-                 },
-                 "parameters": [
-                  "Button",
-                  "Kind",
-                  "=",
-                  "\"Other\""
-                 ]
-                },
-                {
-                 "type": {
-                  "value": "SetStringObjectVariable"
-                 },
-                 "parameters": [
-                  "Button",
-                  "Label",
-                  "=",
-                  "ParsedName"
-                 ]
-                },
-                {
-                 "type": {
-                  "value": "SetNumberVariable"
-                 },
-                 "parameters": [
-                  "ButtonCount",
-                  "+",
-                  "1"
+                 "type": "BuiltinCommonInstructions::Standard",
+                 "conditions": [],
+                 "actions": [
+                  {
+                   "type": {
+                    "value": "SetNumberVariable"
+                   },
+                   "parameters": [
+                    "ButtonCount",
+                    "+",
+                    "1"
+                   ]
+                  }
                  ]
                 }
                ]
@@ -28517,96 +29149,215 @@
              ]
             }
            ],
-           "actions": [
+           "actions": [],
+           "events": [
             {
-             "type": {
-              "value": "Create"
-             },
-             "parameters": [
-              "",
-              "Button",
-              "ButtonX",
-              "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "ResizableCapability::ResizableBehavior::SetSize"
-             },
-             "parameters": [
-              "Button",
-              "Resizable",
-              "ButtonWidth",
-              "ButtonHeight"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "NumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Show"
+               },
+               "parameters": [
+                "Button"
+               ]
+              },
+              {
+               "type": {
+                "value": "MettreXY"
+               },
+               "parameters": [
+                "Button",
+                "=",
+                "ButtonX",
+                "=",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)"
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "MainMenuText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"MainMenu\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "MainMenuText"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetBooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "True",
+                ""
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
-             },
-             "parameters": [
-              "Button",
-              "MainMenuText",
-              ""
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [
+              {
+               "type": {
+                "value": "BooleanVariable"
+               },
+               "parameters": [
+                "ReusedButton",
+                "False",
+                ""
+               ]
+              }
+             ],
+             "actions": [
+              {
+               "type": {
+                "value": "Create"
+               },
+               "parameters": [
+                "",
+                "Button",
+                "ButtonX",
+                "ButtonY + ButtonCount * (ButtonHeight + ButtonSpacing)",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "ResizableCapability::ResizableBehavior::SetSize"
+               },
+               "parameters": [
+                "Button",
+                "Resizable",
+                "ButtonWidth",
+                "ButtonHeight"
+               ]
+              },
+              {
+               "type": {
+                "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+               },
+               "parameters": [
+                "Button",
+                "MainMenuText",
+                ""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetNumberObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Index",
+                "=",
+                "ButtonCount"
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Kind",
+                "=",
+                "\"MainMenu\""
+               ]
+              },
+              {
+               "type": {
+                "value": "SetStringObjectVariable"
+               },
+               "parameters": [
+                "Button",
+                "Label",
+                "=",
+                "MainMenuText"
+               ]
+              }
              ]
             },
             {
-             "type": {
-              "value": "SetNumberObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Index",
-              "=",
-              "ButtonCount"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Kind",
-              "=",
-              "\"MainMenu\""
-             ]
-            },
-            {
-             "type": {
-              "value": "SetStringObjectVariable"
-             },
-             "parameters": [
-              "Button",
-              "Label",
-              "=",
-              "MainMenuText"
-             ]
-            },
-            {
-             "type": {
-              "value": "SetNumberVariable"
-             },
-             "parameters": [
-              "ButtonCount",
-              "+",
-              "1"
+             "type": "BuiltinCommonInstructions::Standard",
+             "conditions": [],
+             "actions": [
+              {
+               "type": {
+                "value": "SetNumberVariable"
+               },
+               "parameters": [
+                "ButtonCount",
+                "+",
+                "1"
+               ]
+              }
              ]
             }
            ]
-          },
-          {
-           "type": "BuiltinCommonInstructions::Comment",
-           "color": {
-            "b": 109,
-            "g": 230,
-            "r": 255,
-            "textB": 0,
-            "textG": 0,
-            "textR": 0
-           },
-           "comment": "The panel ends under the last button, and the dialog stays centered on its area."
           },
           {
            "type": "BuiltinCommonInstructions::Standard",
@@ -28665,22 +29416,40 @@
             },
             {
              "type": {
-              "value": "SetY"
-             },
-             "parameters": [
-              "Button",
-              "+",
-              "Shift"
-             ]
-            },
-            {
-             "type": {
               "value": "SetNumberVariable"
              },
              "parameters": [
               "FocusedIndex",
               "=",
               "clamp(FocusedIndex, 0, max(0, ButtonCount - 1))"
+             ]
+            }
+           ]
+          },
+          {
+           "type": "BuiltinCommonInstructions::Standard",
+           "conditions": [
+            {
+             "type": {
+              "value": "NumberObjectVariable"
+             },
+             "parameters": [
+              "Button",
+              "Index",
+              "<",
+              "ButtonCount"
+             ]
+            }
+           ],
+           "actions": [
+            {
+             "type": {
+              "value": "SetY"
+             },
+             "parameters": [
+              "Button",
+              "=",
+              "ButtonY + Button.Variable(Index) * (ButtonHeight + ButtonSpacing) + Shift"
              ]
             }
            ]
@@ -29567,7 +30336,7 @@
       }
      ],
      "objectGroups": [],
-     "description": "the numeric value of a setting from the shared store (works in any scene, even without a SettingsDialog object).",
+     "description": "the numeric value of a setting from the shared store (works in any scene, even without a Settings dialog object).",
      "group": "Saved settings",
      "expressionType": {
       "type": "number"
@@ -29669,7 +30438,7 @@
       }
      ],
      "objectGroups": [],
-     "description": "Check if a toggle setting is turned on in the shared store (works in any scene, even without a SettingsDialog object).",
+     "description": "Check if a toggle setting is turned on in the shared store (works in any scene, even without a Settings dialog object).",
      "group": "Saved settings"
     },
     {
@@ -29727,7 +30496,7 @@
      "areaMinZ": 0,
      "assetStoreTag": "settings dialogs",
      "defaultName": "SettingsRow",
-     "description": "One setting row: a slider with its value, an on/off toggle switch, or a multi-choice selector. Used inside SettingsDialog, or standalone.",
+     "description": "One setting row: a slider with its value, an on/off toggle switch, or a multi-choice selector. Used inside a Settings dialog, or standalone.",
      "fullName": "Settings row",
      "isInnerAreaFollowingParentSize": true,
      "isUsingLegacyInstancesRenderer": false,
@@ -30323,7 +31092,7 @@
        "type": "String",
        "label": "Category",
        "name": "Category",
-       "description": "The tab where this setting is shown when used in a SettingsDialog."
+       "description": "The tab where this setting is shown when used in a Settings dialog."
       },
       {
        "value": "0",
@@ -30532,6 +31301,47 @@
           }
          ]
         },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [],
+         "actions": [
+          {
+           "type": {
+            "value": "SettingsDialog::SettingsRow::SyncControls"
+           },
+           "parameters": [
+            "Object",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "SettingsDialog::SettingsRow::Update"
+           },
+           "parameters": [
+            "Object",
+            ""
+           ]
+          }
+         ]
+        }
+       ],
+       "parameters": [
+        {
+         "description": "Object",
+         "name": "Object",
+         "supplementaryInformation": "SettingsDialog::SettingsRow",
+         "type": "object"
+        }
+       ],
+       "objectGroups": []
+      },
+      {
+       "fullName": "",
+       "functionType": "Action",
+       "name": "onHotReloading",
+       "sentence": "",
+       "events": [
         {
          "type": "BuiltinCommonInstructions::Standard",
          "conditions": [],
@@ -38715,6 +39525,302 @@
               ""
              ]
             }
+           ]
+          }
+         ]
+        }
+       ],
+       "parameters": [
+        {
+         "description": "Object",
+         "name": "Object",
+         "supplementaryInformation": "SettingsDialog::SettingsDialog",
+         "type": "object"
+        }
+       ],
+       "objectGroups": []
+      },
+      {
+       "fullName": "",
+       "functionType": "Action",
+       "name": "onHotReloading",
+       "sentence": "",
+       "events": [
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [],
+         "actions": [
+          {
+           "type": {
+            "value": "TextContainerCapability::TextContainerBehavior::SetValue"
+           },
+           "parameters": [
+            "Title",
+            "Text",
+            "=",
+            "TitleText"
+           ]
+          },
+          {
+           "type": {
+            "value": "TextContainerCapability::TextContainerBehavior::SetValue"
+           },
+           "parameters": [
+            "EmptyText",
+            "Text",
+            "=",
+            "EmptyListText"
+           ]
+          },
+          {
+           "type": {
+            "value": "SetBooleanVariable"
+           },
+           "parameters": [
+            "IsDirty",
+            "True",
+            ""
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "HasResetButton",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "BuiltinCommonInstructions::CompareStrings"
+           },
+           "parameters": [
+            "ResetText",
+            "!=",
+            "\"\""
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Show"
+           },
+           "parameters": [
+            "ResetButton"
+           ]
+          },
+          {
+           "type": {
+            "value": "PanelSpriteButton::PanelSpriteButton::SetLabelText"
+           },
+           "parameters": [
+            "ResetButton",
+            "ResetText",
+            ""
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "HasResetButton",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "BuiltinCommonInstructions::CompareStrings"
+           },
+           "parameters": [
+            "ResetText",
+            "=",
+            "\"\""
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Hide"
+           },
+           "parameters": [
+            "ResetButton"
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "inverted": true,
+            "value": "SettingsDialog::IsInGameEdition"
+           },
+           "parameters": [
+            "",
+            ""
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "SettingsDialog::SettingsRow::SyncControls"
+           },
+           "parameters": [
+            "Item",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "SettingsDialog::SettingsRow::Update"
+           },
+           "parameters": [
+            "Item",
+            ""
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "IsOpen",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "BooleanVariable"
+           },
+           "parameters": [
+            "ShouldDarkenScreen",
+            "True",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "SceneInstancesCount"
+           },
+           "parameters": [
+            "",
+            "Backdrop",
+            "=",
+            "0"
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Create"
+           },
+           "parameters": [
+            "",
+            "Backdrop",
+            "-4000",
+            "-4000",
+            ""
+           ]
+          },
+          {
+           "type": {
+            "value": "ResizableCapability::ResizableBehavior::SetSize"
+           },
+           "parameters": [
+            "Backdrop",
+            "Resizable",
+            "8000 + Object.Width()",
+            "8000 + Object.Height()"
+           ]
+          },
+          {
+           "type": {
+            "value": "SetZOrder"
+           },
+           "parameters": [
+            "Backdrop",
+            "=",
+            "-100"
+           ]
+          },
+          {
+           "type": {
+            "value": "OpacityCapability::OpacityBehavior::SetValue"
+           },
+           "parameters": [
+            "Backdrop",
+            "Opacity",
+            "=",
+            "140"
+           ]
+          }
+         ]
+        },
+        {
+         "type": "BuiltinCommonInstructions::Standard",
+         "conditions": [
+          {
+           "type": {
+            "value": "BuiltinCommonInstructions::Or"
+           },
+           "parameters": [],
+           "subInstructions": [
+            {
+             "type": {
+              "value": "BooleanVariable"
+             },
+             "parameters": [
+              "IsOpen",
+              "False",
+              ""
+             ]
+            },
+            {
+             "type": {
+              "value": "BooleanVariable"
+             },
+             "parameters": [
+              "ShouldDarkenScreen",
+              "False",
+              ""
+             ]
+            }
+           ]
+          }
+         ],
+         "actions": [
+          {
+           "type": {
+            "value": "Delete"
+           },
+           "parameters": [
+            "Backdrop",
+            ""
            ]
           }
          ]
@@ -47888,7 +48994,7 @@
         }
        ],
        "objectGroups": [],
-       "description": "Save all current setting values to device storage (using StorageName).",
+       "description": "Save all current setting values to device storage (using the Storage name property).",
        "group": "Saving"
       },
       {
@@ -48100,7 +49206,7 @@
         }
        ],
        "objectGroups": [],
-       "description": "Load saved setting values from device storage (using StorageName).",
+       "description": "Load saved setting values from device storage (using the Storage name property).",
        "group": "Saving"
       },
       {
