@@ -1,5 +1,9 @@
 // @ts-check
 
+// The versions end with "-0" so that the mobile app, versioned like
+// "5.6.288-mobile", is accepted: semver orders "5.6.288-mobile" before
+// "5.6.288", so ">=5.6.288" would reject it.
+
 /**
  * The actions and conditions that need a GDevelop more recent than the one
  * needed by the extensions used by an example.
@@ -7,10 +11,10 @@
  */
 const gdevelopVersionsByInstructionType = {
   // The "Body type" action of the 3D physics.
-  'Physics3D::Physics3DBehavior::SetBodyType': '>=5.6.285',
+  'Physics3D::Physics3DBehavior::SetBodyType': '>=5.6.285-0',
   // The conditions comparing objects in 3D.
-  Distance3D: '>=5.6.286',
-  IsTurnedTowardObject3D: '>=5.6.286',
+  Distance3D: '>=5.6.286-0',
+  IsTurnedTowardObject3D: '>=5.6.286-0',
 };
 
 /**
@@ -25,13 +29,13 @@ const gdevelopVersionsByExpression = [
     // used by the events of the custom object.
     expressionPattern:
       /\bObject\.(?:To|From)Parent(?:X|Y|Z|Angle|DirectionX|DirectionY|DirectionZ)\(/,
-    gdevelopVersion: '>=5.6.286',
+    gdevelopVersion: '>=5.6.286-0',
   },
   {
     // The distances in 3D.
     expressionPattern:
       /::Distance3D\(|::DistanceToPosition3D\(|\bDistanceBetweenPositions3D\(/,
-    gdevelopVersion: '>=5.6.286',
+    gdevelopVersion: '>=5.6.286-0',
   },
 ];
 
@@ -68,15 +72,15 @@ const collectInstructions = (
 };
 
 /**
- * @param {string} gdevelopVersion Like ">=5.6.285".
+ * @param {string} gdevelopVersion Like ">=5.6.285-0".
  * @returns {Array<number>}
  */
 const getVersionNumbers = (gdevelopVersion) =>
-  gdevelopVersion.replace('>=', '').split('.').map(Number);
+  gdevelopVersion.replace('>=', '').replace(/-.*$/, '').split('.').map(Number);
 
 /**
- * @param {string} gdevelopVersion Like ">=5.6.286".
- * @param {string} otherGDevelopVersion Like ">=5.6.285".
+ * @param {string} gdevelopVersion Like ">=5.6.286-0".
+ * @param {string} otherGDevelopVersion Like ">=5.6.285-0".
  * @returns {boolean}
  */
 const isMoreRecentThan = (gdevelopVersion, otherGDevelopVersion) => {
@@ -91,7 +95,7 @@ const isMoreRecentThan = (gdevelopVersion, otherGDevelopVersion) => {
 };
 
 /**
- * The versions of GDevelop able to open an example, like ">=5.5.220", or an
+ * The versions of GDevelop able to open an example, like ">=5.5.220-0", or an
  * empty string for any version.
  * TODO: set to the GDevelop version used to author the example?
  * @param {*} projectObject The project, as read from its file.
@@ -118,7 +122,7 @@ const getExampleGDevelopVersion = (projectObject, usedExtensionNames) => {
         )
       )
       .map(({ gdevelopVersion }) => gdevelopVersion),
-    ...(usedExtensionNames.includes('Physics3D') ? ['>=5.5.220'] : []),
+    ...(usedExtensionNames.includes('Physics3D') ? ['>=5.5.220-0'] : []),
   ];
   return neededGDevelopVersions.reduce(
     (mostRecentGDevelopVersion, gdevelopVersion) =>
