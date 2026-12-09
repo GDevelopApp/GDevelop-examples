@@ -70,7 +70,7 @@ describe('getExampleGDevelopVersion', () => {
     });
 
     expect(getExampleGDevelopVersion(projectObject, ['Physics3D'])).toBe(
-      '>=5.6.285'
+      '>=5.6.285-0'
     );
   });
 
@@ -80,7 +80,7 @@ describe('getExampleGDevelopVersion', () => {
     });
 
     expect(getExampleGDevelopVersion(projectObject, ['Physics3D'])).toBe(
-      '>=5.6.285'
+      '>=5.6.285-0'
     );
   });
 
@@ -90,7 +90,7 @@ describe('getExampleGDevelopVersion', () => {
     });
 
     expect(getExampleGDevelopVersion(projectObject, ['Physics3D'])).toBe(
-      '>=5.5.220'
+      '>=5.5.220-0'
     );
   });
 
@@ -99,7 +99,7 @@ describe('getExampleGDevelopVersion', () => {
       customObjectFunctionEvents: [createFakeEvent([returnMuzzleXAction])],
     });
 
-    expect(getExampleGDevelopVersion(projectObject, [])).toBe('>=5.6.286');
+    expect(getExampleGDevelopVersion(projectObject, [])).toBe('>=5.6.286-0');
   });
 
   it('needs a GDevelop with the 3D distances when a condition or an expression uses them', () => {
@@ -126,10 +126,10 @@ describe('getExampleGDevelopVersion', () => {
     });
 
     expect(getExampleGDevelopVersion(conditionProjectObject, [])).toBe(
-      '>=5.6.286'
+      '>=5.6.286-0'
     );
     expect(getExampleGDevelopVersion(expressionProjectObject, [])).toBe(
-      '>=5.6.286'
+      '>=5.6.286-0'
     );
   });
 
@@ -140,7 +140,7 @@ describe('getExampleGDevelopVersion', () => {
     });
 
     expect(getExampleGDevelopVersion(projectObject, ['Physics3D'])).toBe(
-      '>=5.6.286'
+      '>=5.6.286-0'
     );
   });
 
