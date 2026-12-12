@@ -6,4 +6,4 @@ It is not listed in the examples (see `IGNORED.md`). Its gameplay tests are only
 - **Monster chasing the player**: the pathfinding, the physics and the events of the monster.
 - **Walking through the house**: the character physics, the camera and drawing what comes into view.
 
-The GDevelop repository exports this game and runs these benchmarks on phones. The CI of this repository only checks that they still run.
+The GDevelop repository exports this game and runs these benchmarks on phones, at a resolution of 1280×720. Without a GPU, like in the CI of this repository, each test only runs 40 frames at 160×90, to check that it still runs: drawing is then emulated by the CPU and takes seconds per frame.
