@@ -1,0 +1,20 @@
+// The intro waits for a click, then the round starts: the timer counts down and the player can move.
+await harness.goToScene('City');
+await harness.stepFrames(10);
+harness.assert(harness.getSceneVariable('State').value === 'intro', 'the round waits on the intro screen');
+const timeBefore = harness.getSceneVariable('TimeLeft').value;
+harness.setMouseButtonPressed(true); await harness.stepFrames(1);
+harness.setMouseButtonPressed(false); await harness.stepFrames(2);
+harness.assert(harness.getSceneVariable('State').value === 'playing', 'a click starts the round');
+await harness.stepFrames(120);
+const timeLeft = harness.getSceneVariable('TimeLeft').value;
+harness.assert(timeLeft < 179 && timeLeft > 176, 'the timer counts down from 3:00 (' + timeLeft.toFixed(2) + 's left)');
+const player = harness.getObjects('Player')[0];
+harness.setKeyPressed('w', true); await harness.stepFrames(40); harness.setKeyPressed('w', false);
+const moved = harness.getObjects('Player')[0];
+const distance = Math.hypot(moved.x - player.x, moved.y - player.y);
+harness.assert(distance > 100, 'W walks forward (' + Math.round(distance) + ' px)');
+const scene = harness.getCurrentRuntimeScene();
+const world = scene.__rubbleWorld;
+harness.assert(world.piecesTotal > 10000, 'the city is built (' + world.piecesTotal + ' pieces)');
+harness.assert(world.getTons() < 1, 'nothing falls before the first shot (' + world.getTons().toFixed(2) + ' t)');

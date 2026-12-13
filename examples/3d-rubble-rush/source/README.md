@@ -1,0 +1,106 @@
+# Rubble Rush: sources
+
+These scripts generate the Rubble Rush example: the project `../3d-rubble-rush.json` and the generated files in `../assets/` (textures, icons, some sounds). The destruction engine is written here in `engine2/`, and the build puts it in the "Demolition" extension of the project.
+
+Changes made in the GDevelop editor are overwritten by a rebuild: either keep working in the editor, or keep working here and rebuild.
+
+## Rebuild the project
+
+The build reads the GDevelop first person starter (`../../starting-first-person-shooter`), and copies models, sounds and particle presets from a checkout of the GDevelop-assets repository. It looks for it next to GDevelop-examples, or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). The scripts need Python 3 with numpy and Pillow.
+
+Regenerate the textures, icons and sounds (only when their scripts change):
+
+```bash
+python3 gen_assets.py
+```
+
+```bash
+python3 gen_sounds.py
+```
+
+```bash
+python3 gen_materials.py
+```
+
+Write the project:
+
+```bash
+python3 build.py
+```
+
+| File | What it makes |
+|---|---|
+| `build.py` | The project: objects, HUD, scene events, the Demolition extension (from `engine2/*.js`), the city layout and the gameplay tests (from `tests/*.js`). A rebuild gives the same file when nothing changed. |
+| `gen_materials.py` | The material textures and their normal maps (`../assets/mat/`): brick, stone, concrete, plaster, floors, roofs, siding, shingles, rubble, signs, clock. |
+| `gen_assets.py` | UI images, road textures and weapon icons (`../assets/gen/`). |
+| `gen_sounds.py` | The generated sounds (`../assets/sfx/`). |
+| `glb_bounds.py` | Reads the size of a GLB model, to scale the models. |
+
+## Controls
+
+| Control | Action |
+|---|---|
+| Click | Start the round (the mouse is then locked) |
+| Mouse | Look around |
+| WASD / Space | Move / jump |
+| 1, 2, 3, 4, Q or the mouse wheel | Rocket launcher, cutter, charges, cannon |
+| Left click | Fire a rocket, hold the beam, plant a charge (5 at most), fire the cannon |
+| Right click, F or E | Detonate the charges |
+
+Scoring: every ton of building brought down is worth 40 points, a wrecked car 750 and a building that loses half its mass 5,000. Hitting quickly builds a chain multiplier (up to x5).
+
+## How the engine works (`engine2/`)
+
+The files are concatenated in order. The events use the actions and expressions of the extension: `BuildCity`, `MakeDestructible`, `FireRocket`, `FireCannon`, `PlaceCharge`, `DetonateCharges`, `Score()`, `Tons()`, `BuildingsDown()`, and so on.
+
+### Pieces (`01_core.js`)
+
+A building is a set of boxes ("pieces"), each with a composite material. A brick wall has brick outside, plaster inside and broken masonry on its cut faces; a slab has a floor on top and a ceiling below. Every face of a piece stores which of these looks it shows, so a piece split in two shows the broken material on the new faces only. Textures are projected from the piece's position in the original wall, so they stay in place when it breaks. Materials set the strength, density, how far a piece can cantilever and the size of its chunks.
+
+### Rendering (`02_render.js`)
+
+- All pieces are drawn by 6 instanced meshes (standing, moving, glass, moving glass, flying debris, resting debris), whatever their materials: about 300 draw calls for the whole city, the props and the effects included.
+- The shader (a `MeshStandardMaterial` extended with `onBeforeCompile`) reads the look of each face from a material table and samples texture arrays. Signs and the clock face are decals of a texture atlas.
+- Cut faces glow red-hot after the cutter, and cool down.
+- The layer is drawn in a half-float render target: the shaders clamp their output (and replace NaN by black), because a glint beyond the half-float range would become infinite and the bloom would spread it over the screen as a black frame.
+
+### Physics (`03_physics.js`)
+
+Pieces use the Jolt world of the Physics3D extension directly. Standing pieces are merged in static compound bodies of 4 m cells, rebuilt only when a piece of the cell changes. Falling sections are single compound bodies. Pieces smaller than 12 cm become particles with a simple ballistic motion, and rest on the ground or on the rubble.
+
+### Structure and fracture (`04_world.js`)
+
+- After a change, a path of support is searched from the pieces on the ground: resting on a piece costs nothing, hanging under one costs its height, and holding on the side costs the distance past the edge of the support, divided by how far the material can cantilever. A piece whose cheapest path costs more than 1 has no support. Window frames, glass and furniture never carry walls.
+- Pieces without support fall together as sections, which trail smoke and break when they hit something. Each support carries what is above it; overloaded supports give way a few at a time, so collapses are progressive and can stay on one side of a building.
+- A rocket or a charge carves a hole: the piece is split around it, and the hole becomes chunks of the material's size. Glass shatters; furniture and signs are knocked loose.
+- The cutter removes a 12 cm slit where the beam is, as fast as the material allows.
+- The cannon punches a round hole, about 1 m wide, through the pieces along the shot (up to 1 m deep): each piece is split into bands that follow the circle, the hole becomes chunks thrown through the wall, and small or light pieces are knocked away.
+
+### Buildings (`05_buildings.js`)
+
+Buildings are generated from the layout in `build.py` (position, size in meters, floors, style): hotel, brick apartments with fire escapes, warehouse, glass tower, shops, office block, clock tower and a wood family house. They have facades with windows, storefronts, floors with slabs and columns, partitions, furniture and roofs. The house has clapboard walls on a concrete foundation, shuttered windows, a gable roof of shingles with a brick chimney, a porch and two furnished floors.
+
+Some buildings can be walked into and climbed (`WALKABLE` in `build.py`): the Office Block (lobby door, stairs up to the roof), the Old Mill (open roller door, stairs up to the roof) and the house (front door, wood stairs to the upper floor). The stairs are two flights and a landing per floor, in a stairwell whose walls carry the steps, with an opening in each slab and a low wall around the opening where the stairs end. They are made of pieces, so they break and fall like the rest.
+
+The city has about 14,000 pieces and is generated in about 0.2 s when the scene starts. Any 3D box object can also be made destructible with the `MakeDestructible` action.
+
+## Gameplay tests (`tests/`)
+
+They are stored in the project by the build: run them from the editor's gameplay tests panel.
+
+| Test | What it checks |
+|---|---|
+| round start | The intro waits for a click, the timer counts down, the player walks, nothing falls before the first shot |
+| rocket | One rocket carves a local hole in the hotel and scores; a volley opens the ground floor facade, and the inner columns keep the hotel up |
+| cutter | Dragging the beam cuts a thin glowing slit that splits a brick pier without removing it |
+| charges | 5 charges at most; detonated along the ground floor, they bring down a large part of the Brick Flats |
+| round end | Results screen at 0:00, and a click starts a new round |
+| performance | Charges at the foot of the 12-floor Glass Tower: logic time per frame and draw calls during the collapse |
+| falling glass | The cutter and rockets hit the glass of the collapsing tower: every falling and moving piece stays consistent |
+| bright glint | A piece far brighter than the render target can hold shows as a glint, not a black area |
+| cannon | Key 4; two shots punch holes through the Old Mill wall that the crosshair can see through, without bringing the wall down |
+| house stairs | The player walks onto the porch, through the front door and up both flights to the upper floor of the house |
+| office stairs | The player walks into the Office Block lobby and climbs the 7 floors to the roof |
+| mill stairs | The player walks in by the open roller door of the Old Mill and climbs to the first floor |
+
+The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
