@@ -8,6 +8,8 @@ Changes made in the GDevelop editor are overwritten by a rebuild: either keep wo
 
 The build reads the GDevelop first person starter (`../../starting-first-person-shooter`). It copies models, sounds, particle presets, the title menu and the pause dialog from a checkout of the GDevelop-assets repository, next to GDevelop-examples or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). It takes the extensions of the touch controls, the gamepad and the menus from a checkout of the GDevelop-extensions repository, next to GDevelop-examples or in the folder set by `GDEVELOP_EXTENSIONS` (its `extensions` folder). The scripts need Python 3 with numpy and Pillow.
 
+The project's UUID (`projectUuid`) is set in `build.py`, so a rebuild keeps it and the game stays the same game once published. The `IGNORED.md` file next to the project keeps the game out of the examples listed in GDevelop while it is being worked on.
+
 Regenerate the textures, icons and sounds (only when their scripts change):
 
 ```bash
@@ -102,6 +104,14 @@ The city has about 14,000 pieces and is generated in about 0.2 s when the scene 
 ## Gameplay tests (`tests/`)
 
 They are stored in the project by the build: run them from the editor's gameplay tests panel.
+
+To run them headless, with an unpacked GDevelop for Linux (5.6.289 or newer) and `xvfb-run`:
+
+```bash
+GDEVELOP_CLI=/path/to/gdevelop python3 source/run_tests.py
+```
+
+`run_tests.py` runs every test of `tests/` from its source (so a changed test runs without a rebuild), each in its own GDevelop process, and writes the screenshots in a `rubble-rush-tests` folder of the temporary folder (`TEST_OUTPUT` changes it). Give it test files, or `@"title menu"` for a test stored in the project, to run only those. The repository's `node scripts/run-gameplay-tests.js --projects=examples/3d-rubble-rush/3d-rubble-rush.json` runs the stored tests too.
 
 | Test | What it checks |
 |---|---|
