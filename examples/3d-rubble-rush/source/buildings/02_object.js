@@ -20,21 +20,28 @@ class BuildingOfObject {
     this.object = object;
     this.world = engine.get(object.getRuntimeScene());
     this.structure = null;
+    this.preview = null;
     this.key = '';
     this.disposed = false;
-    // In the editor, the building follows the changes of the instance (while it is resized or moved, at most
-    // every 0.15 s).
+    // In the editor, the building follows the changes of the instance (while it is resized, at most every 0.15 s).
     this.lastBuildTime = 0;
-    this.world.defer(() => this.build());
+    // In the editor, the building is generated at the first update, once the instance has its size.
+    if (!this.world.editorMode) this.world.defer(() => this.build());
   }
 
-  /** @returns {string} What the building depends on: it is generated again when it changes. */
+  /**
+   * @returns {string} What the building depends on: it is generated again when it changes. In the editor, the
+   * building is drawn in the coordinates of the object: moving or turning the object does not change it.
+   */
   getKey() {
     const o = this.object;
-    return [o._getStyle(), o._getDestructible(), o._getSimplified(), o._getFacades(), o._getSigns(), o._getEntrance(),
-      o._getStairs(), o._getStairsTop(), o._getBuildingName(), o._getCollisions(), Math.round(o.getX()),
-      Math.round(o.getY()), Math.round(o.getZ()), Math.round(o.getWidth()), Math.round(o.getHeight()),
-      Math.round(o.getDepth()), Math.round(o.getAngle() * 100)].join('|');
+    const key = [o._getStyle(), o._getDestructible(), o._getSimplified(), o._getFacades(), o._getSigns(),
+      o._getEntrance(), o._getStairs(), o._getStairsTop(), o._getBuildingName(), o._getCollisions(),
+      Math.round(o.getWidth()), Math.round(o.getHeight()), Math.round(o.getDepth())];
+    // Copies without a building name have a seed depending on their position.
+    if (!this.world.editorMode || !o._getBuildingName()) key.push(Math.round(o.getX()), Math.round(o.getY()));
+    if (!this.world.editorMode) key.push(Math.round(o.getZ()), Math.round(o.getAngle() * 100));
+    return key.join('|');
   }
 
   getSpec() {
@@ -76,6 +83,10 @@ class BuildingOfObject {
     this.lastBuildTime = performance.now();
     const spec = this.getSpec();
     const pieces = new BuildingGenerator(spec).generate();
+    if (this.world.editorMode) {
+      this.buildPreview(spec, pieces);
+      return;
+    }
     const cx = o.getCenterXInScene(), cy = o.getCenterYInScene(), z = o.getZ();
     const q = place(pieces, spec.w, spec.d, cx, cy, z, o.getAngle());
     if (o._getDestructible()) {
@@ -88,17 +99,49 @@ class BuildingOfObject {
     this.structure = { backdrop: this.world.addBackdrop(pieces, box, o._getCollisions()) };
   }
 
+  /**
+   * In the editor: the pieces are drawn by meshes of the object, in its coordinates. The editor then selects the
+   * object when they are clicked, and moves or turns them with it.
+   */
+  buildPreview(spec, pieces) {
+    const o = this.object;
+    const rendererObject = o.getRenderer().get3DRendererObject();
+    // Centered on the center of the object, its base at the bottom of the object.
+    place(pieces, spec.w, spec.d, 0, 0, -o.getUnscaledCenterZ() * o.getScaleZ(), 0);
+    this.preview = this.world.createPreview(rendererObject, pieces);
+    this.updatePreviewTransform();
+  }
+
+  /** The object is scaled to its size: the preview undoes it, the building is generated at the right size. */
+  updatePreviewTransform() {
+    const o = this.object, group = this.preview.group;
+    const rendererObject = o.getRenderer().get3DRendererObject();
+    if (group.parent !== rendererObject) {
+      // The renderer of the object was emptied (its variant changed): draw the building in it again.
+      rendererObject.add(group);
+    }
+    const sx = o.getScaleX() || 1, sy = o.getScaleY() || 1, sz = o.getScaleZ() || 1;
+    group.scale.set(1 / sx, 1 / sy, 1 / sz);
+    group.position.set(o.getUnscaledCenterX(), o.getUnscaledCenterY(), o.getUnscaledCenterZ());
+  }
+
   remove() {
+    if (this.preview) {
+      this.preview.dispose();
+      this.preview = null;
+    }
     if (!this.structure) return;
     if (this.structure.building) this.world.removeBuilding(this.structure.building);
     if (this.structure.backdrop) this.world.removeBackdrop(this.structure.backdrop);
     this.structure = null;
   }
 
-  /** In the editor: generate the building again when the instance or the properties changed. */
+  /** In the editor: generate the building again when the size or the properties of the instance changed. */
   update() {
-    if (!this.world.editorMode || !this.structure) return;
-    if (this.getKey() !== this.key && performance.now() - this.lastBuildTime > 150) this.build();
+    if (!this.world.editorMode || this.disposed) return;
+    if (!this.preview) this.build();
+    else if (this.getKey() !== this.key && performance.now() - this.lastBuildTime > 150) this.build();
+    else this.updatePreviewTransform();
   }
 
   onHotReloading() {

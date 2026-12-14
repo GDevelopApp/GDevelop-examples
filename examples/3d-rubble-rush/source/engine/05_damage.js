@@ -7,15 +7,14 @@ Object.assign(DestructionWorld.prototype, {
    * @param {Piece[]} pieces
    * @param {number[]} center Center of its base (x, y), toward which nothing tips.
    * @param {number} baseZ Pieces at this height stand on the ground.
+   * @param {boolean} [isBuilding] False for a smaller structure (a wall, a crate): it is not counted in the
+   * buildings, and is not reported as a demolished building.
    */
-  addBuilding(name, pieces, center, baseZ) {
+  addBuilding(name, pieces, center, baseZ, isBuilding = true) {
     this.init();
     const b = { name, pieces: new Set(), dirty: false, solveTimer: 0, capsReady: false, standing: 0, massInit: 0,
-      down: false, center, baseZ };
-    if (this.editorMode) {
-      b.preview = this.addBackdrop(pieces, null, false);
-      return b;
-    }
+      down: false, center, baseZ, isBuilding };
+    if (this.editorMode) return b;
     for (const p of pieces) {
       p.b = b;
       this.addStatic(p);
@@ -35,10 +34,6 @@ Object.assign(DestructionWorld.prototype, {
   /** Remove what still stands of a destructible structure (what fell stays). */
   removeBuilding(b) {
     if (this.disposed) return;
-    if (b.preview) {
-      this.removeBackdrop(b.preview);
-      return;
-    }
     const index = this.buildings.indexOf(b);
     if (index < 0) return;
     for (const p of Array.from(b.pieces)) {
@@ -46,7 +41,7 @@ Object.assign(DestructionWorld.prototype, {
       p.state = S_GONE;
     }
     this.buildings.splice(index, 1);
-    if (b.down) this.buildingsDown--;
+    if (b.down && b.isBuilding) this.buildingsDown--;
     this.lastTons = this.getTons();
   },
 
@@ -89,6 +84,40 @@ Object.assign(DestructionWorld.prototype, {
     for (const pool of this.pools) pool.flush();
   },
 
+  /**
+   * In the scene editor: draw pieces in meshes of their own, children of a Three.js object (usually the one of
+   * the object they belong to, so that the editor picks and moves the object when they are clicked or dragged).
+   * The pieces are in the coordinates of the returned group.
+   * @param {THREE.Object3D} parent
+   * @param {Piece[]} pieces
+   * @returns {{group: THREE.Group, dispose: () => void}}
+   */
+  createPreview(parent, pieces) {
+    this.init();
+    const r = gdjs.__destruction.render;
+    const glassPieces = pieces.filter((p) => p.material.kind === 'glass');
+    const group = new THREE.Group();
+    const solid = new InstancePool(group, r.box, r.pieceMaterial, Math.max(1, pieces.length - glassPieces.length), false);
+    const glass = new InstancePool(group, r.box, r.glassMaterial, Math.max(1, glassPieces.length), false);
+    for (const p of pieces) {
+      p.state = S_STATIC;
+      (p.material.kind === 'glass' ? glass : solid).add(p);
+    }
+    for (const pool of [solid, glass]) {
+      pool.culled = true;
+      pool.flush();
+    }
+    parent.add(group);
+    return {
+      group,
+      dispose() {
+        group.removeFromParent();
+        solid.dispose();
+        glass.dispose();
+      },
+    };
+  },
+
   /** A box debris lands on and rays stop on (a sidewalk, a floor): [x0, y0, x1, y1, z of its top]. */
   addGround(area, box) {
     this.ground.push(area);
@@ -128,7 +157,11 @@ Object.assign(DestructionWorld.prototype, {
             [-w / 2 + (w * (i + 1)) / n[0], -h / 2 + (h * (j + 1)) / n[1], -d / 2 + (d * (k + 1)) / n[2]]));
     for (const p of parts) p.faces = ALL_SKIN;
     const baseZ = Math.max(this.groundAt(center[0], center[1]), obj.getZ());
-    return this.addBuilding(obj.getName(), parts, [center[0], center[1]], baseZ);
+    return this.addBuilding(obj.getName(), parts, [center[0], center[1]], baseZ, false);
+  },
+
+  getBuildingsCount() {
+    return this.buildings.filter((b) => b.isBuilding).length;
   },
 
   getTons() {

@@ -115,12 +115,12 @@ def destruction_extension():
              'const world = runtimeScene.__destructionWorld;\n'
              'if (world) world.update(runtimeScene.getElapsedTime() / 1000);\n'),
         # Damage
-        func('Explode', 'Action', 'Explosion', 'Make a blast: it carves a hole in the pieces it reaches, throws debris '
+        func('Explode', 'Action', 'Trigger an explosion', 'Make a blast: it carves a hole in the pieces it reaches, throws debris '
              'away, and pushes and damages the wreckable objects around it.',
              W + 'world.explode([%s, %s, %s], %s, %s);\n' % (A('X'), A('Y'), A('Z'), A('Radius'), A('Power')),
              XYZ + [param('Radius', 'expression', 'Radius of the hole in concrete (in pixels)', default='68'),
                     param('Power', 'expression', 'Power (1 for a rocket, 2 for a demolition charge)', default='1')],
-             sentence='Explosion at _PARAM1_; _PARAM2_; _PARAM3_ with a radius of _PARAM4_ and a power of _PARAM5_',
+             sentence='Trigger an explosion at _PARAM1_; _PARAM2_; _PARAM3_ with a radius of _PARAM4_ and a power of _PARAM5_',
              group='Damage'),
         func('PunchHole', 'Action', 'Punch a hole along a ray',
              'A heavy shot from a position, in a direction: the glass on its way shatters, a round hole is punched '
@@ -206,7 +206,7 @@ def destruction_extension():
     for name, desc, expr in [
         ('Tons', 'Tons of buildings brought down', 'world.getTons()'),
         ('BuildingsDown', 'Number of demolished buildings', 'world.buildingsDown'),
-        ('BuildingsCount', 'Number of destructible buildings', 'world.buildings.length'),
+        ('BuildingsCount', 'Number of destructible buildings', 'world.getBuildingsCount()'),
         ('StandingPieces', 'Number of standing pieces', 'world.ready ? world.getStandingPieces() : 0'),
         ('MovingPieces', 'Number of falling pieces', 'world.ready ? world.getMovingPieces() : 0'),
         ('PiecesBroken', 'Number of pieces broken off the buildings', 'world.piecesDetached'),
@@ -221,14 +221,14 @@ def destruction_extension():
              W + 'world.settings.effects[%s] = %s;\n' % (A('Effect'), A('ObjectName')),
              [choice_param('Effect', 'Effect', ['Explosion', 'ExplosionSmoke', 'Dust', 'DebrisSmoke', 'Sparks'], 'Explosion'),
               param('ObjectName', 'string', 'Name of the object')],
-             sentence='Create _PARAM2_ for the effect _PARAM1_', group='Effects'),
+             sentence='Use _PARAM2_ as the effect object of _PARAM1_', group='Effects'),
         func('SetSound', 'Action', 'Effect sound',
              'Set the sound played for an event of the destruction. Several sounds separated by commas: one of '
              'them, at random.',
              W + 'world.settings.sounds[%s] = %s;\n' % (A('Event'), A('Sounds')),
              [choice_param('Event', 'Event', ['Explosion', 'Collapse', 'Crush', 'Impact'], 'Explosion'),
               param('Sounds', 'string', 'Sounds (names of the sound resources, separated by commas)')],
-             sentence='Play _PARAM2_ for _PARAM1_', group='Effects'),
+             sentence='Use the sounds _PARAM2_ for _PARAM1_', group='Effects'),
         func('SetDemolishedRatio', 'Action', 'Demolished ratio',
              'Set the part of its mass a building must lose to be counted as demolished (from 0 to 1).',
              W + 'world.settings.demolishedRatio = Math.min(1, Math.max(0.01, %s));\n' % A('Ratio'),
@@ -264,7 +264,7 @@ def destruction_extension():
              W + 'world.settings.debrisShadows = !!%s;\nworld.qualityName = "Custom";\nif (world.ready) world.applyQuality();\n'
              % A('Shadows'),
              [param('Shadows', 'yesorno', 'Cast shadows', default='yes')],
-             sentence='Falling pieces and debris cast shadows: _PARAM1_', group='Quality'),
+             sentence='Make the falling pieces and debris cast shadows: _PARAM1_', group='Quality'),
         func('SetEffectsRate', 'Action', 'Dust and smoke',
              'Set how many dust clouds and smoke trails are created per second, at most.',
              W + 'world.settings.dustRate = Math.max(0, %s);\nworld.settings.smokeRate = Math.max(0, %s);\n'

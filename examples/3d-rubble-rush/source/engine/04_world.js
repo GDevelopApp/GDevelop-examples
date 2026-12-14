@@ -467,8 +467,10 @@ class DestructionWorld {
   updateBuildingDown(b) {
     if (!b.down && b.standing < b.massInit * (1 - this.settings.demolishedRatio)) {
       b.down = true;
-      this.buildingsDown++;
-      this.pendingFacts.demolished.push(b.name);
+      if (b.isBuilding) {
+        this.buildingsDown++;
+        this.pendingFacts.demolished.push(b.name);
+      }
     }
   }
 

@@ -286,6 +286,22 @@ cube('Sidewalk', 'gen/sidewalk.png', 100, 100, 8, [physics('Static', friction=0.
      repeat=True, tile=0.6,
      faces={'left': 'gen/concrete.png', 'right': 'gen/concrete.png', 'top': 'gen/concrete.png', 'bottom': 'gen/concrete.png'})
 folder[-1] = ('World', 'Sidewalk')
+def destructible(material, part_size, **properties):
+    """The Destructible behavior: the box becomes pieces of the material, in parts of about part_size meters."""
+    behavior = {'name': 'Destructible', 'type': 'Destruction::Destructible', 'Material': material, 'Breakable': True,
+                'GroundForDebris': False, 'PartSize': part_size, 'Strength': 0, 'Density': 0, 'FragmentSize': 0,
+                'SidewaysReach': 0, 'HangingReach': 0}
+    behavior.update(properties)
+    return behavior
+
+
+# 3D boxes made destructible with the behavior (in the editor, they show their own textures).
+cube('BrickWall', 'mat/brick', 160, 22, 88, [destructible('brickWall', 0.5)], repeat=True, tile=0.5)
+folder[-1] = ('Destructible boxes', 'BrickWall')
+cube('ConcreteBarrier', 'mat/concrete', 130, 26, 40, [destructible('concreteWall', 0.65)], repeat=True, tile=0.5)
+folder[-1] = ('Destructible boxes', 'ConcreteBarrier')
+cube('WoodCrate', 'mat/wood', 40, 40, 40, [destructible('wood', 0.4, FragmentSize=0.2)], repeat=True, tile=0.5)
+folder[-1] = ('Destructible boxes', 'WoodCrate')
 cube('RoadLine', 'gen/road_dashes.png', 220, 10, 1, shadow=False, repeat=True)
 folder[-1] = ('World', 'RoadLine')
 cube('Crosswalk', 'gen/crosswalk.png', 100, 100, 1, shadow=False, repeat=False)
@@ -465,8 +481,7 @@ def building_object(name, style, folder_name, **properties):
     """A Building object of the DestructibleBuildings extension: its properties are the same for all its instances."""
     content = {'Style': STYLE_CHOICE[style]}
     content.update(properties)
-    return add_object({'name': name, 'type': 'DestructibleBuildings::Building', 'content': content,
-                       'childrenContent': {}}, folder_name)
+    return add_object({'name': name, 'type': 'DestructibleBuildings::Building', 'content': content}, folder_name)
 
 
 # The buildings of the game: name, object, x, y (scene units, corner), width and depth (meters), floors, style,
@@ -640,6 +655,14 @@ inst('Dumpster', -1450, 420, BASEZ, angle=180)
 
 # The title scene shows the same streets.
 WORLD_INSTANCES = copy.deepcopy(instances)
+
+# Destructible boxes at the corner in front of the hotel: a garden wall, barriers along the road, crates.
+inst('BrickWall', 420, -450, BASEZ)
+inst('ConcreteBarrier', 380, -335, 0)
+inst('ConcreteBarrier', 160, -335, 0, angle=-8)
+inst('WoodCrate', 390, -650, BASEZ, angle=12)
+inst('WoodCrate', 440, -630, BASEZ, angle=-20)
+inst('WoodCrate', 405, -595, BASEZ, w=30, h=30, d=30)
 
 # Player starts at the crossroads, looking at the hotel.
 inst('Player', -150, 260, 0, w=50, h=50, d=80, angle=-60)
@@ -1110,7 +1133,7 @@ events = [
            ] + create_at('RocketTrail', ['StartX', 'StartY', 'StartZ']) + [
                act('LinkedObjects::LinkObjects', '', 'Rocket', 'RocketTrail'),
            ] + create_at('MuzzleFlash', muzzle(60, 14, 10)) + [
-               play('"RocketLaunch"', 70, '0.9 + RandomFloat(0.15)'),
+               play('RocketLaunch', 70, '0.9 + RandomFloat(0.15)'),
                set_var('Impact', 'max(Impact, 0.25)'), set_var('Recoil', '1'),
            ]),
         for_each('Rocket', [], [act('SetNumberObjectVariable', 'Rocket', 'Life', '-', 'TimeDelta()'),
@@ -1147,7 +1170,7 @@ events = [
         comment('A heavy shot: a round hole through what it hits (through windows), a push for a car or a falling piece.'),
         ev([cond('BooleanVariable', 'FireCannon', 'True', '')],
            [act('SetBooleanVariable', 'FireCannon', 'False', '')] + create_at('MuzzleFlash', muzzle(50, 16, 12)) + [
-               play('"CannonShot"', 75, '0.62 + RandomFloat(0.08)'),
+               play('CannonShot', 75, '0.62 + RandomFloat(0.08)'),
                set_var('Impact', 'max(Impact, 0.3)'), set_var('Recoil', '1'),
                X('PunchHole', *EYE, *AIM, '6000', '22', '44'),
            ], [
@@ -1166,7 +1189,7 @@ events = [
                set_xyz('BeamEnd', ['Destruction::RayHitX()', 'Destruction::RayHitY()', 'Destruction::RayHitZ()'])),
             ev([], [act('LaserBeam3D::Draw', '', '""', *muzzle(60, 25, 19), 'BeamEndX', 'BeamEndY', 'BeamEndZ', '1.2', '')]),
             ev([cond('BooleanVariable', 'CutterSound', 'False', '')],
-               [act('PlaySoundCanal', '', '"Laser"', '7', 'yes', '45', '1'),
+               [act('PlaySoundCanal', '', 'Laser', '7', 'yes', '45', '1'),
                 act('SetBooleanVariable', 'CutterSound', 'True', '')]),
         ]),
         ev([cond('BooleanVariable', 'CutterOn', 'False', '')], [act('LaserBeam3D::Hide', '', '""', '')], [
@@ -1185,7 +1208,7 @@ events = [
                                     'Destruction::RayHitY() + Destruction::RayHitNormalY() * 6',
                                     'Destruction::RayHitZ() + Destruction::RayHitNormalZ() * 6']) +
                [act('SetAngle', 'Charge', '=', 'ToDeg(atan2(Destruction::RayHitNormalY(), Destruction::RayHitNormalX()))'),
-                play('"Plant"', 60, '1')]),
+                play('Plant', 60, '1')]),
             ev([var_is('ChargesCount', '<', str(MAX_CHARGES)), ray(EYE, AIM, 900, inverted=True)],
                message('"TOO FAR - GET CLOSER TO PLANT A CHARGE"')),
         ]),
@@ -1195,7 +1218,7 @@ events = [
             for_each('Charge', [cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False')], [
                 act('SetBooleanObjectVariable', 'Charge', 'Armed', 'True', ''),
                 act('SetNumberObjectVariable', 'Charge', 'Fuse', '=', 'Fuse'), set_var('Fuse', '0.14', '+')]),
-            ev([var_is('Fuse', '>', '0')], [play('"Beep"', 60, '1.2')]),
+            ev([var_is('Fuse', '>', '0')], [play('Beep', 60, '1.2')]),
         ]),
         comment('A blast next to a charge, or the loss of the piece it was on, sets it off.'),
         ev([cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False'), XC('IsInBlast', 'Charge', '1.5')],
