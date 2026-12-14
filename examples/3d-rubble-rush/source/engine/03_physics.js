@@ -3,7 +3,7 @@
 class Physics {
   constructor(scene) {
     const shared = scene.physics3DSharedData;
-    if (!shared || typeof Jolt === 'undefined') throw new Error('Rubble Rush needs a 3D physics object in the scene.');
+    if (!shared || typeof Jolt === 'undefined') throw new Error('The Destruction extension needs the 3D physics engine: add a 3D physics behavior to an object of the scene.');
     this.J = Jolt;
     this.shared = shared;
     this.bi = shared.bodyInterface;
@@ -76,7 +76,7 @@ class Physics {
     }
     const result = settings.Create();
     if (result.HasError()) {
-      console.warn('Rubble Rush: compound shape error', result.GetError().c_str());
+      console.warn('Destruction: compound shape error', result.GetError().c_str());
       J.destroy(settings);
       return null;
     }

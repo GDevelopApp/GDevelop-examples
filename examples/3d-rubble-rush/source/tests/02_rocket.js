@@ -5,7 +5,7 @@ await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(50);
 const scene = harness.getCurrentRuntimeScene();
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 const hotel = world.buildings.find((b) => b.name === 'Grand Hotel');
 const player = harness.getObjects('Player')[0];
 // Stand on the sidewalk in front of the hotel, with a clear line of fire.
@@ -27,7 +27,7 @@ await harness.takeScreenshot('one-rocket');
 for (const x of [700, 1170, 620, 820, 1050, 1250]) await fire({ x, y: -560, z: 70 });
 await harness.stepFrames(120);
 const lost = 1 - hotel.standing / hotel.massInit;
-console.log('hotel standing', hotel.standing.toFixed(0) + '/' + hotel.massInit.toFixed(0), 't, score', Math.round(world.score));
+console.log('hotel standing', hotel.standing.toFixed(0) + '/' + hotel.massInit.toFixed(0), 't, score', Math.round(harness.getSceneVariable("Score").value));
 // The front of the ground floor is about 2.7% of the hotel. What falls with it depends on the exact random
 // sequence of the fractures, which any change to the game shifts: only the facade itself is checked.
 harness.assert(lost > 0.02, 'the volley tears the ground floor facade down (' + (lost * 100).toFixed(1) + '% of the mass)');

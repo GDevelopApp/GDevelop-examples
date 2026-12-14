@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------- buildings
+// ---------------------------------------------------------------- generator
 /**
  * Building styles. Sizes in meters. ground: type of ground floor; interior:
  * furniture of the upper floors.
@@ -27,32 +27,23 @@ const STYLES = {
   house: { house: true, wall: 'sidingWall', pier: 'sidingWall', frame: 'frameWhite', bay: 2.55, wallT: 0.2 },
 };
 
-const hashString = (s) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
-
-const linear = (hex) => {
-  const c = new THREE.Color(hex);
-  return [c.r, c.g, c.b];
-};
-
 /** Face of a box toward the inside of the building, for each side. */
 const INNER_FACE = [2, 1, 3, 0];
 
 class BuildingGenerator {
   /**
-   * @param {{name: string, x: number, y: number, w: number, d: number, floors: number, style: string,
-   *   seed?: number, signs?: number[], baseZ?: number}} spec x, y: corner (scene units); w, d: size (m).
+   * Pieces are generated in the frame of the building: from (0, 0, 0) to (w, d, height), side 0 (toward -y)
+   * is the front. `place` puts them in the scene.
+   * @param {{name: string, w: number, d: number, floors: number, style: string, seed?: number, signs?: number[],
+   *   fronts?: number[], backdrop?: boolean, entrance?: number, stairs?: object}} spec w, d: size (m).
    */
   constructor(spec) {
     this.spec = spec;
     this.style = STYLES[spec.style] || STYLES.brick;
     this.random = seeded(spec.seed || hashString(spec.name));
-    this.ox = spec.x;
-    this.oy = spec.y;
-    this.oz = spec.baseZ || 0;
+    this.ox = 0;
+    this.oy = 0;
+    this.oz = 0;
     this.W = spec.w;
     this.D = spec.d;
     this.t = this.style.wallT;
@@ -1137,3 +1128,39 @@ class BuildingGenerator {
     for (const x of [1.5, this.W - 2]) this.item(x, 1.5, z0, 0, [[-0.2, -0.2, 0, 0.2, 0.2, 0.42, 'trim'], [-0.32, -0.32, 0.42, 0.32, 0.32, 1.25, 'leaves']]);
   }
 }
+
+/** Height (m) of a building of a style with a number of floors (the house always has 2 floors and a roof). */
+const buildingHeight = (style, floors) => {
+  const s = STYLES[style] || STYLES.brick;
+  if (s.house) return 9.5;
+  return s.groundH + (floors - 1) * s.floorH;
+};
+
+/** The number of floors of a building of a style that fits in a height (m). */
+const floorsForHeight = (style, height) => {
+  const s = STYLES[style] || STYLES.brick;
+  if (s.house) return 2;
+  return Math.max(1, 1 + Math.round((height - s.groundH) / s.floorH));
+};
+
+/**
+ * Move pieces generated in the frame of a building into the scene: the center of its base at (x, y, z),
+ * turned by angle (degrees) around Z.
+ */
+const place = (pieces, w, d, x, y, z, angle) => {
+  const cx = (w * M) / 2, cy = (d * M) / 2;
+  const a = (angle || 0) * DEG;
+  const q = a ? qAxis(0, 0, 1, a) : null;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  for (const p of pieces) {
+    const lx = p.c[0] - cx, ly = p.c[1] - cy;
+    p.c[0] = x + lx * cos - ly * sin;
+    p.c[1] = y + lx * sin + ly * cos;
+    p.c[2] += z;
+    if (q) p.q = p.q ? qMul(q, p.q) : q.slice();
+    p.bb = null;
+    p.computeBB();
+  }
+  return q;
+};
+

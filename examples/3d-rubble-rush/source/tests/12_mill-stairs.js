@@ -6,7 +6,7 @@ harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(30);
 const scene = harness.getCurrentRuntimeScene();
 const player = scene.getObjects('Player')[0];
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 const mill = world.buildings.find((b) => b.name === 'Old Mill');
 // Building meters to scene units (the Old Mill's corner is at -1610, -1460).
 const at = (x, y) => ({ x: -1610 + x * 44, y: -1460 + y * 44 });

@@ -1,6 +1,12 @@
 # Rubble Rush: sources
 
-These scripts generate the Rubble Rush example: the project `../3d-rubble-rush.json` and the generated files in `../assets/` (textures, icons, some sounds). The destruction engine is written here in `engine2/`, and the build puts it in the "Demolition" extension of the project.
+These scripts generate the Rubble Rush example: the project `../3d-rubble-rush.json` and the generated files in `../assets/` (textures, icons, some sounds). The destruction engine is written here in `engine/` and the building generator in `buildings/`; `extensions.py` puts them in the extensions of the project:
+
+- **Destruction**: the engine, and its generic actions, conditions and expressions (blasts, holes, cuts, rays, what happened during the last frame, statistics, effects, quality), with the behaviors **Destructible** (3D boxes), **Wreckable** (cars) and **Stuck on a piece** (charges).
+- **Destructible buildings**: the **Building** object, a building generated in its area, placed and resized in the scene editor.
+- Small helpers of the game: **Score popups**, **Number formatting**, **Laser beam (3D)** and **Performance stats**.
+
+The game itself (weapons, score, chain, messages, camera) is made with events.
 
 Changes made in the GDevelop editor are overwritten by a rebuild: either keep working in the editor, or keep working here and rebuild.
 
@@ -32,7 +38,8 @@ python3 build.py
 
 | File | What it makes |
 |---|---|
-| `build.py` | The project: the title and city scenes, objects, HUD, touch controls, scene events, the Demolition extension (from `engine2/*.js`), the city layout and the gameplay tests (from `tests/*.js`). A rebuild gives the same file when nothing changed. |
+| `build.py` | The project: the title and city scenes, objects, Building instances, HUD, touch controls, scene events and the gameplay tests (from `tests/*.js`). A rebuild gives the same file when nothing changed. |
+| `extensions.py` | The extensions: Destruction (from `engine/*.js`), Destructible buildings (from `buildings/*.js`) and the helpers. |
 | `gen_materials.py` | The material textures and their normal maps (`../assets/mat/`): brick, stone, concrete, plaster, floors, roofs, siding, shingles, rubble, signs, clock. |
 | `gen_assets.py` | UI images, road textures, weapon icons and touch buttons (`../assets/gen/`). |
 | `gen_sounds.py` | The generated sounds (`../assets/sfx/`). |
@@ -64,11 +71,34 @@ The gamepad controls use the "Gamepads" extension: its first person mapper turns
 
 The "First person camera" events put the camera at the eyes of the player every frame. The mouse-look behavior only moves the camera while the pointer is locked: a finger only "locks" it while it drags to aim, and a browser can refuse to lock it again just after Escape left the lock. Without these events, the camera would stay behind while the player walks, then jump to the player.
 
-Scoring: every ton of building brought down is worth 40 points, a wrecked car 750 and a building that loses half its mass 5,000. Hitting quickly builds a chain multiplier (up to x5).
+Scoring (in the "Score" events): every ton of building brought down is worth 40 points, a wrecked car 750 and a building that loses half its mass 5,000. Each blast, hole or collapse within 2.5 seconds of the previous one makes the chain longer, and every 6 of them add 1 to the multiplier (up to x5).
 
-## How the engine works (`engine2/`)
+F2 shows the frame rate, the draw calls, the triangles and the pieces; F3 changes the quality preset of the destruction (High, Medium, Low).
 
-The files are concatenated in order. The events use the actions and expressions of the extension: `BuildCity`, `MakeDestructible`, `FireRocket`, `FireCannon`, `PlaceCharge`, `DetonateCharges`, `Score()`, `Tons()`, `BuildingsDown()`, and so on.
+## The Destruction extension
+
+### What the events use
+
+| Group | Actions, conditions and expressions |
+|---|---|
+| Damage | `Explode` (position, radius, power), `PunchHole` (a ray: position, direction, distance, radius, depth), `Cut` (a beam for this frame: position, direction, distance, power), `PunchedPieces()` |
+| Rays | `Raycast` (glass: stop, ignore or shatter), `RayHitX/Y/Z()`, `RayHitNormalX/Y/Z()`, `RayHitDistance()`, `RayHitKind()` (Piece, Glass, Object, Building, Ground) |
+| Last frame | `TonsDown()`, `CollapsedTons()`, `ImpactIntensity()`, `ExplosionsCount()`, `DemolishedBuildingsCount()`, `DemolishedBuildingName(index)`, `IsInBlast` (picks the objects in a blast) |
+| Statistics | `Tons()`, `BuildingsDown()`, `BuildingsCount()`, `StandingPieces()`, `MovingPieces()`, `PiecesBroken()` |
+| Effects | `SetEffectObject` (explosion, smoke, dust, debris smoke, sparks: the objects created), `SetSound` (explosion, collapse, crush, impact), `SetDemolishedRatio` |
+| Quality | `SetQuality` (Low, Medium, High), `SetMaxFallingPieces`, `SetMaxDebris`, `SetDebrisShadows`, `SetEffectsRate`, `Quality()` |
+
+The engine is updated by the extension at the end of each frame. What happened during a frame (tons brought down, explosions, demolished buildings, wrecked objects) is read by the events of the next frame: the scoring in the game's events is `Destruction::TonsDown() * 40 * Multiplier`, a demolished building is `Destruction::DemolishedBuildingsCount()`, and so on.
+
+Behaviors:
+
+- **Destructible** (3D box): the box becomes pieces of a material (brick, stone, concrete, plaster, wood, metal, glass, sidewalk), in parts of a size that can break apart. Its strength, density, fragment size and how far it holds sideways or hanging are properties (0 keeps the material's). Unchecking "Can break" draws the box with the pieces, in one draw call for all such boxes: the sidewalks of the game are drawn like this, with "Debris land on it".
+- **Wreckable**: blasts push the object (with its 3D physics behavior) and lower its health, the cannon and the cutter too; at 0 it is wrecked, with a blast. The condition "Was wrecked" lets the events replace it (the cars become burning wrecks).
+- **Stuck on a piece**: the object sticks on the standing piece it is planted on and falls with it; "Lost its piece" tells when that piece broke with nothing left there (a charge then goes off).
+
+### How the engine works (`engine/`)
+
+The files are concatenated in order.
 
 ### Pieces (`01_core.js`)
 
@@ -76,7 +106,7 @@ A building is a set of boxes ("pieces"), each with a composite material. A brick
 
 ### Rendering (`02_render.js`)
 
-- All pieces are drawn by 8 instanced meshes (standing, moving, glass, moving glass, flying debris, resting debris, and the skyline and its glass), whatever their materials: under 300 draw calls for the whole city, the skyline, the props and the effects included. A box object of the scene costs about 6 draw calls (a face per call, in several passes): the sidewalks of the skyline are boxes of the skyline mesh instead.
+- All pieces are drawn by 6 instanced meshes (standing, moving, glass, moving glass, flying debris, resting debris), plus 2 per cell of 55 m for the pieces that never break (the skyline and the sidewalks), whatever their materials. A box object of the scene costs about 6 draw calls (a face per call, in several passes): the sidewalks are boxes drawn by the engine instead (the Destructible behavior, not breakable).
 - The shader (a `MeshStandardMaterial` extended with `onBeforeCompile`) reads the look of each face from a material table and samples texture arrays. Signs and the clock face are decals of a texture atlas.
 - Cut faces glow red-hot after the cutter, and cool down.
 - The layer is drawn in a half-float render target: the shaders clamp their output (and replace NaN by black), because a glint beyond the half-float range would become infinite and the bloom would spread it over the screen as a black frame.
@@ -93,17 +123,19 @@ Pieces use the Jolt world of the Physics3D extension directly. Standing pieces a
 - The cutter removes a 12 cm slit where the beam is, as fast as the material allows.
 - The cannon punches a round hole, about 1 m wide, through the pieces along the shot (up to 1 m deep): each piece is split into bands that follow the circle, the hole becomes chunks thrown through the wall, and small or light pieces are knocked away.
 
-### Buildings (`05_buildings.js`)
+## The Destructible buildings extension (`buildings/`)
 
-Buildings are generated from the layout in `build.py` (position, size in meters, floors, style): hotel, brick apartments with fire escapes, warehouse, glass tower, shops, office block, clock tower and a wood family house. They have facades with windows, storefronts, floors with slabs and columns, partitions, furniture and roofs. The house has clapboard walls on a concrete foundation, shuttered windows, a gable roof of shingles with a brick chimney, a porch and two furnished floors.
+The **Building** object generates a building in its area: its width and height are the footprint, its depth the height (the number of floors follows), and it can be turned (90 degree steps keep the structure exact). Its properties: the style, a name (given when it is demolished, and the seed of its random details: copies without a name differ by their position), the rows of the shop signs, "Destructible", "Simplified (facades only)" with the sides that have a facade, collisions, an open entrance and stairs. A building generated again in the scene editor follows the instance while it is moved or resized; in the editor, it is only drawn.
 
-Some buildings can be walked into and climbed (`WALKABLE` in `build.py`): the Office Block (lobby door, stairs up to the roof), the Old Mill (open roller door, stairs up to the roof) and the house (front door, wood stairs to the upper floor). The stairs are two flights and a landing per floor, in a stairwell whose walls carry the steps, with an opening in each slab and a low wall around the opening where the stairs end. They are made of pieces, so they break and fall like the rest.
+Each building of the game is an object (`GrandHotel`, `OfficeBlock`...) with one instance; the skyline uses one object per style, with many instances. The styles: hotel, brick apartments with fire escapes, warehouse, glass tower, shops, office block, clock tower and a wood family house. They have facades with windows, storefronts, floors with slabs and columns, partitions, furniture and roofs. The house has clapboard walls on a concrete foundation, shuttered windows, a gable roof of shingles with a brick chimney, a porch and two furnished floors.
 
-The city has about 14,000 pieces and is generated in about 0.2 s when the scene starts. Any 3D box object can also be made destructible with the `MakeDestructible` action.
+Some buildings can be walked into and climbed (the "Entrance" and "Stairs" properties): the Office Block (lobby door, stairs up to the roof), the Old Mill (open roller door, stairs up to the roof) and the house (front door, wood stairs to the upper floor). The stairs are two flights and a landing per floor, in a stairwell whose walls carry the steps, with an opening in each slab and a low wall around the opening where the stairs end. They are made of pieces, so they break and fall like the rest.
+
+The city has about 14,000 pieces and is generated in about 0.2 s when the scene starts.
 
 ### Skyline
 
-Around the play area, past a street, about 40 buildings line the outer blocks (`skyline` in `build.py`): rows facing the city, crossed by the two main roads, with a taller building closing the view at the end of each road. They are generated by the same code and with the same styles and materials as the buildings of the game, at the same scale, in a lighter version: their facades on the streets have windows of one pane and no shop interiors, their other sides are blank party walls (towers and office blocks have facades all around, with a lit ceiling on each floor), and a dark block fills their inside behind the windows. They have about 15,000 pieces, which are only drawn: they are not in the physics, the spatial hash or the structural solver, and a box around each of them stops the shots.
+Around the play area, past a street, about 40 Building instances line the outer blocks (`skyline` in `build.py`), not destructible and simplified: rows facing the city, crossed by the two main roads, with a taller building closing the view at the end of each road. They are generated by the same code and with the same styles and materials as the buildings of the game, at the same scale, in a lighter version: their facades on the streets have windows of one pane and no shop interiors, their other sides are blank party walls (towers and office blocks have facades all around, with a lit ceiling on each floor), and a dark block fills their inside behind the windows. They have about 15,000 pieces, which are only drawn: they are not in the physics, the spatial hash or the structural solver, and a box around each of them stops the shots. The pieces that never break are drawn by meshes per cell of 55 m of the scene, uploaded once and skipped when the cell is out of view.
 
 ## Gameplay tests (`tests/`)
 
@@ -135,7 +167,8 @@ GDEVELOP_CLI=/path/to/gdevelop python3 source/run_tests.py
 | touch controls | On a phone-wide screen: a tap fires, the joystick walks and the camera follows without aiming, a drag aims without firing, a tap on each weapon chooses it without firing or showing the joystick, the held fire button keeps the cutter on; the buttons follow the right edge |
 | pause | Leaving the pointer lock opens the pause dialog and stops the timer; Escape resumes and locks the pointer again; when the browser refuses the lock, the camera still follows the player; the pause button opens it; "Main menu" goes to the title |
 | gamepad | With a simulated gamepad: A on the title plays, the left stick walks with the camera following, the right stick aims, RT fires and holds the cutter, LB and RB change the weapon, RT plants and LT detonates the charges, Start pauses and resumes |
-| skyline | The skyline is built and drawn by its own meshes, outside the spatial hash; a rocket fired at it explodes on the facade across the street and breaks nothing |
+| skyline | The skyline is built and drawn by the meshes of its cells, culled out of view, outside the spatial hash; a rocket fired at it explodes on the facade across the street and breaks nothing |
+| modular api | The buildings come from Building instances; the sidewalks are drawn by the engine and debris land on them; a blast wrecks a car, which the events replace and score; F2 shows the stats, F3 cycles the quality presets |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
 

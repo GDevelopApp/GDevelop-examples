@@ -6,7 +6,7 @@ harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(30);
 const scene = harness.getCurrentRuntimeScene();
 const player = scene.getObjects('Player')[0];
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 const office = world.buildings.find((b) => b.name === 'Office Block');
 // Building meters to scene units (the Office Block's corner is at 1460, -860).
 const at = (x, y) => ({ x: 1460 + x * 44, y: -860 + y * 44 });

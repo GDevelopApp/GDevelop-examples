@@ -1,21 +1,39 @@
 // ---------------------------------------------------------------- world
-const MAX_DYNAMIC = 240;
-const MAX_FLYING = 2400;
-const MAX_RESTING = 7000;
 const CLUSTER = 4 * M;
 const CONTACT = 0.35;
 const MICRO = 0.12 * M;
 const IMPACT_GROUP = 2.2 * M;
 const IMPACT_SINGLE = 3.5 * M;
-const POINTS_PER_TON = 40;
-const POINTS = { car: 750, buildingDown: 5000 };
-const MAX_CHARGES = 5;
-/** Width of the cutter's cut, and how fast it cuts (cells per second through 1 m of a material of resistance 1). */
+/** Width of a beam cut, and how fast it cuts (cells per second through 1 m of a material of resistance 1). */
 const KERF = 0.12 * M;
 const CUT_RATE = 2.2;
-/** Radius of the holes punched by the cannon, and how deep a shot goes through. */
-const CANNON_RADIUS = 0.5 * M;
-const CANNON_DEPTH = 1.0 * M;
+/** Size of the cells grouping the pieces of non-destructible buildings in meshes, culled when out of view. */
+const BACKDROP_CHUNK = 2400;
+
+/**
+ * Quality presets. maxSections: falling pieces and sections simulated at once; maxFlying and maxResting: small
+ * debris flying and lying on the ground; debrisShadows: falling pieces and debris cast shadows; dustRate and
+ * smokeRate: dust clouds and smoke trails created per second, at most.
+ */
+const QUALITY = {
+  low: { maxSections: 90, maxFlying: 700, maxResting: 2000, debrisShadows: false, dustRate: 2, smokeRate: 1.5 },
+  medium: { maxSections: 160, maxFlying: 1400, maxResting: 4500, debrisShadows: true, dustRate: 4, smokeRate: 3 },
+  high: { maxSections: 240, maxFlying: 2400, maxResting: 7000, debrisShadows: true, dustRate: 6, smokeRate: 5 },
+};
+
+/** What happened since the beginning of the previous frame: read by the conditions and expressions. */
+const createFacts = () => ({
+  /** Tons of building that stopped standing. */
+  tonsDown: 0,
+  /** Tons of the sections that started to fall. */
+  collapsedTons: 0,
+  /** Names of the buildings that lost the demolished ratio of their mass. */
+  demolished: [],
+  /** Blasts: center, radius (scene units) and power. */
+  explosions: [],
+  /** How strong the strongest blast or collapse was (0 to 1): for camera shakes and vibrations. */
+  impact: 0,
+});
 const SUPPORT_KINDS = { struct: true, wall: true };
 
 const touching = (a, b) => {
@@ -69,7 +87,7 @@ class CostHeap {
 
 const _v = [0, 0, 0], _w = [0, 0, 0], _t = [0, 0, 0], _hit = [0, 0, 0];
 
-class RubbleWorld {
+class DestructionWorld {
   /** @param {gdjs.RuntimeScene} scene */
   constructor(scene) {
     this.scene = scene;
@@ -84,49 +102,50 @@ class RubbleWorld {
     this.resting = new Set();
     this.hot = new Set();
     this.wakeQueue = new Set();
-    this.rockets = [];
-    this.charges = [];
-    this.cars = [];
-    this.popups = [];
-    this.pendingDetonations = [];
-    this.score = 0;
-    this.chain = 0;
-    this.chainTimer = 0;
-    this.bestChain = 0;
+    /** Objects with the Wreckable behavior: {obj, behavior}. */
+    this.wreckables = new Set();
+    /** Objects with the "Stuck on a piece" behavior: {obj, behavior, host, local, lost}. */
+    this.stuck = new Set();
+    this.pendingWrecks = [];
     this.piecesDetached = 0;
     this.piecesTotal = 0;
     this.buildingsDown = 0;
-    this.carsWrecked = 0;
-    this.lastTons = 0;
-    this.popupPoints = 0;
-    this.popupTons = 0;
-    this.popupTimer = 0;
-    this.shake = 0;
     this.time = 0;
-    this.cutterActive = false;
-    this.cutProgress = 0;
-    this.cutterSparkTimer = 0;
-    this.cutterSoundOn = false;
-    this.lastCut = null;
-    this.aim = null;
-    this.aimTimer = 0;
     this.lastExplosionSoundTime = -1;
     this.dustBudget = 0;
     this.smokeBudget = 0;
-    this.beam = null;
-    this.lastMessage = '';
-    this.messageTimer = 0;
-    this.recoil = 0;
+    /** Boxes the debris lands on: [x0, y0, x1, y1, z] (the ground is at 0 elsewhere). */
     this.ground = [];
-    this.backdrop = [];
+    /** Boxes of the non-destructible buildings and of the ground, stopping the rays: {c, h, q, kind}. */
+    this.solids = new Set();
     this.backdropPieces = 0;
+    /** Meshes of the non-destructible buildings, by cell. */
+    this.backdropChunks = new Map();
+    this.lastRay = null;
+    this.lastHitWreckable = null;
+    this.facts = createFacts();
+    this.pendingFacts = createFacts();
+    this.lastTons = 0;
+    this.frameNumber = 0;
+    this.lastBeamFrame = -10;
+    this.deferred = [];
+    this.settings = Object.assign({
+      /** A building is demolished when it lost this part of its mass. */
+      demolishedRatio: 0.5,
+      /** Objects created as effects (3D particle emitters), by kind. */
+      effects: { Explosion: '', ExplosionSmoke: '', Dust: '', DebrisSmoke: '', Sparks: '' },
+      /** Sounds played, by kind (several sounds separated by commas: one of them at random). */
+      sounds: { Explosion: '', Collapse: '', Crush: '', Impact: '' },
+    }, QUALITY.high);
+    /** In the scene editor: buildings are only drawn, nothing moves or breaks. */
+    this.editorMode = !!(scene.getGame && scene.getGame().isInGameEdition && scene.getGame().isInGameEdition());
     this.built = false;
   }
 
   init() {
     if (this.ready) return;
-    this.phys = new Physics(this.scene);
-    const shared = gdjs.__rubbleRush;
+    this.phys = this.editorMode ? null : new Physics(this.scene);
+    const shared = gdjs.__destruction;
     if (!shared.render) shared.render = createRenderResources(this.scene);
     const r = shared.render;
     this.threeGroup = this.scene.getLayer('').getRenderer().getThreeGroup();
@@ -136,28 +155,65 @@ class RubbleWorld {
     this.poolGlassMoving = new InstancePool(this.threeGroup, r.box, r.glassMaterial, 256, false);
     this.poolFly = new InstancePool(this.threeGroup, r.rock, r.pieceMaterial, 1024, true);
     this.poolRest = new InstancePool(this.threeGroup, r.rock, r.pieceMaterial, 2048, true);
-    // The skyline never changes: its own pools are uploaded once, and cast no shadow (it is outside the shadow map).
-    this.poolBackdrop = new InstancePool(this.threeGroup, r.box, r.pieceMaterial, 16384, false);
-    this.poolBackdropGlass = new InstancePool(this.threeGroup, r.box, r.glassMaterial, 4096, false);
-    this.pools = [this.poolStatic, this.poolMoving, this.poolGlass, this.poolGlassMoving, this.poolFly, this.poolRest,
-      this.poolBackdrop, this.poolBackdropGlass];
+    this.pools = [this.poolStatic, this.poolMoving, this.poolGlass, this.poolGlassMoving, this.poolFly, this.poolRest];
+    this.applyQuality();
     this.ready = true;
-    const world = this;
-    gdjs.registerRuntimeSceneUnloadedCallback((scene) => {
-      if (scene === world.scene) for (const pool of world.pools) pool.dispose();
-    });
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (!this.ready) return;
+    for (const pool of this.pools) pool.dispose();
+    this.pools = [];
+    this.backdropChunks.clear();
+  }
+
+  /** Apply the quality settings that change the meshes. */
+  applyQuality() {
+    for (const pool of [this.poolMoving, this.poolFly, this.poolRest]) {
+      pool.castShadow = this.settings.debrisShadows;
+      if (pool.mesh) pool.mesh.castShadow = this.settings.debrisShadows;
+    }
+  }
+
+  /**
+   * The meshes drawing the non-destructible buildings of a cell of the scene. They never change once built: they
+   * are uploaded once and cast no shadow, and each cell is skipped when it is out of view.
+   */
+  backdropChunk(x, y) {
+    const ix = Math.floor(x / BACKDROP_CHUNK), iy = Math.floor(y / BACKDROP_CHUNK);
+    const key = ix + ',' + iy;
+    let chunk = this.backdropChunks.get(key);
+    if (!chunk) {
+      const r = gdjs.__destruction.render;
+      chunk = {
+        solid: new InstancePool(this.threeGroup, r.box, r.pieceMaterial, 1024, false),
+        glass: new InstancePool(this.threeGroup, r.box, r.glassMaterial, 256, false),
+      };
+      for (const pool of [chunk.solid, chunk.glass]) {
+        pool.culled = true;
+        this.pools.push(pool);
+      }
+      this.backdropChunks.set(key, chunk);
+    }
+    return chunk;
   }
 
   get dynamicCount() {
     return this.bodies.size + this.groups.size;
   }
 
-  sound(name, volume, pitch) {
-    gdjs.evtTools.sound.playSound(this.scene, name, false, volume, pitch || 1);
+  /** Play the sound set for a kind of event (settings.sounds), if any. */
+  sound(kind, volume, pitch) {
+    const name = this.settings.sounds[kind];
+    if (name) gdjs.evtTools.sound.playSound(this.scene, name, false, volume, pitch || 1);
   }
 
-  /** Create an effect (a 3D particle emitter) centered on a point. */
-  effect(objectName, x, y, z) {
+  /** Create the effect set for a kind of event (settings.effects), centered on a point. */
+  effect(kind, x, y, z) {
+    const objectName = this.settings.effects[kind];
+    if (!objectName) return null;
     const obj = this.scene.createObject(objectName);
     if (!obj) return null;
     obj.setCenterPositionInScene(x, y);
@@ -165,32 +221,36 @@ class RubbleWorld {
     return obj;
   }
 
-  message(text) {
-    this.lastMessage = text;
-    this.messageTimer = 2.5;
+  /** Report how strong a blast or a collapse was (0 to 1). */
+  impact(intensity) {
+    this.pendingFacts.impact = Math.max(this.pendingFacts.impact, Math.min(1, intensity));
   }
 
-  bumpChain() {
-    this.chain++;
-    this.chainTimer = 2.5;
-    if (this.chain > this.bestChain) this.bestChain = this.chain;
+  /**
+   * Run a setup once every object of the scene is created (at the start of the next frame): the physics engine
+   * and all the structures are then there. In the scene editor, it runs at once.
+   */
+  defer(setup) {
+    if (this.editorMode) setup();
+    else this.deferred.push(setup);
   }
 
-  getMultiplier() {
-    return 1 + Math.min(4, Math.floor(this.chain / 6));
-  }
-
-  addPoints(points, label) {
-    this.bumpChain();
-    const gained = Math.round(points * this.getMultiplier());
-    this.score += gained;
-    if (label) this.popups.push({ text: label + '  +' + gained.toLocaleString('en-US'), big: points >= 1000 });
-    return gained;
+  /** Start a frame: what happened since the start of the previous frame becomes readable. */
+  beginFrame() {
+    this.facts = this.pendingFacts;
+    this.pendingFacts = createFacts();
+    if (this.deferred.length) {
+      this.init();
+      const setups = this.deferred;
+      this.deferred = [];
+      for (const setup of setups) setup();
+    }
   }
 
   groundAt(x, y) {
-    for (const g of this.ground) if (x >= g[0] && x <= g[2] && y >= g[1] && y <= g[3]) return g[4];
-    return 0;
+    let z = 0;
+    for (const g of this.ground) if (x >= g[0] && x <= g[2] && y >= g[1] && y <= g[3] && g[4] > z) z = g[4];
+    return z;
   }
 
   // ---------------------------------------------------------------- static pieces
@@ -405,11 +465,10 @@ class RubbleWorld {
   }
 
   updateBuildingDown(b) {
-    if (!b.down && b.standing < b.massInit * 0.5) {
+    if (!b.down && b.standing < b.massInit * (1 - this.settings.demolishedRatio)) {
       b.down = true;
       this.buildingsDown++;
-      this.addPoints(POINTS.buildingDown, 'BUILDING DOWN');
-      this.message(b.name.toUpperCase() + ' DEMOLISHED');
+      this.pendingFacts.demolished.push(b.name);
     }
   }
 
@@ -449,11 +508,11 @@ class RubbleWorld {
       const tip = Math.min(0.35, 0.05 + mass / 400);
       this.makeGroup(component, [0, 0, -0.3 * M], [-dy * tip, dx * tip, 0]);
     }
+    this.pendingFacts.collapsedTons += total;
     if (total > 3) {
-      this.bumpChain();
-      this.shake = Math.max(this.shake, Math.min(1, total / 80));
+      this.impact(total / 80);
       if (total > 15) {
-        this.sound('Rumble', Math.min(100, 50 + total), 0.75 + Math.random() * 0.2);
+        this.sound('Collapse', Math.min(100, 50 + total), 0.75 + Math.random() * 0.2);
         this.dustBudget = Math.max(this.dustBudget, 8);
       }
     }
@@ -473,7 +532,7 @@ class RubbleWorld {
       this.dustBudget--;
       this.effect('Dust', p.c[0], p.c[1], p.bb[2]);
     }
-    this.sound('Impact', 40, 0.6 + Math.random() * 0.3);
+    this.sound('Crush', 40, 0.6 + Math.random() * 0.3);
   }
 
   // ---------------------------------------------------------------- fracture
@@ -499,14 +558,14 @@ class RubbleWorld {
     while (count(size) > maxCount) size *= 1.2;
     const n1 = Math.max(1, Math.round(ext[a1] / size)), n2 = Math.max(1, Math.round(ext[a2] / (size * 1.4)));
     const n0 = Math.max(1, Math.round(ext[a0] / size));
-    const cuts1 = RubbleWorld.cuts(lo[a1], hi[a1], n1, 0.3);
-    const cuts2 = RubbleWorld.cuts(lo[a2], hi[a2], n2, 0.2);
+    const cuts1 = DestructionWorld.cuts(lo[a1], hi[a1], n1, 0.3);
+    const cuts2 = DestructionWorld.cuts(lo[a2], hi[a2], n2, 0.2);
     const parts = [];
     const blo = [0, 0, 0], bhi = [0, 0, 0];
     for (let i1 = 0; i1 < n1; i1++)
       for (let i2 = 0; i2 < n2; i2++) {
         // Every row has its own cuts: the chunks are staggered like masonry.
-        const cuts0 = RubbleWorld.cuts(lo[a0], hi[a0], n0, 0.35);
+        const cuts0 = DestructionWorld.cuts(lo[a0], hi[a0], n0, 0.35);
         for (let i0 = 0; i0 < n0; i0++) {
           blo[a0] = cuts0[i0]; bhi[a0] = cuts0[i0 + 1];
           blo[a1] = cuts1[i1]; bhi[a1] = cuts1[i1 + 1];
@@ -555,13 +614,13 @@ class RubbleWorld {
 
   /**
    * A cannon shot: a round hole through the pieces along the shot, from the
-   * impact point to CANNON_DEPTH behind it. Light things are knocked away,
+   * impact point to `depth` behind it. Light things are knocked away,
    * glass shatters. Returns the number of pieces hit.
    */
-  punch(point, dir) {
-    const R = CANNON_RADIUS;
+  punch(point, dir, radius, depth) {
+    const R = radius;
     const start = [point[0] - dir[0] * 0.1 * M, point[1] - dir[1] * 0.1 * M, point[2] - dir[2] * 0.1 * M];
-    const end = [point[0] + dir[0] * CANNON_DEPTH, point[1] + dir[1] * CANNON_DEPTH, point[2] + dir[2] * CANNON_DEPTH];
+    const end = [point[0] + dir[0] * depth, point[1] + dir[1] * depth, point[2] + dir[2] * depth];
     const samples = [];
     for (let k = 0; k <= 6; k++) {
       const a = k / 6;
@@ -677,7 +736,7 @@ class RubbleWorld {
       this.spawnShards(p, v);
       return;
     }
-    if (p.maxHalf < MICRO || this.dynamicCount >= MAX_DYNAMIC) {
+    if (p.maxHalf < MICRO || this.dynamicCount >= this.settings.maxSections) {
       this.spawnMicro(p, v, w);
       return;
     }
@@ -797,7 +856,7 @@ class RubbleWorld {
   wake(p) {
     if (p.state !== S_STATIC) return;
     this.removeStatic(p);
-    if (this.dynamicCount < MAX_DYNAMIC) this.makeBody(p, [0, 0, -10], [0, 0, 0]);
+    if (this.dynamicCount < this.settings.maxSections) this.makeBody(p, [0, 0, -10], [0, 0, 0]);
     else this.spawnMicro(p, [0, 0, 0], [0, 0, 0]);
   }
 
@@ -850,7 +909,7 @@ class RubbleWorld {
       const cv = this.velocityAt(group, v, w, center);
       cv[0] += rnd(-0.8, 0.8) * M; cv[1] += rnd(-0.8, 0.8) * M; cv[2] += rnd(0, 1) * M;
       const cw = [w[0] + rnd(-1, 1), w[1] + rnd(-1, 1), w[2] + rnd(-1, 1)];
-      if (this.dynamicCount >= MAX_DYNAMIC) {
+      if (this.dynamicCount >= this.settings.maxSections) {
         // No more bodies: small parts become particles, large ones stay together.
         if (list.every((p) => p.maxHalf < 0.5 * M)) {
           for (const p of list) this.spawnMicro(p, cv, cw);
@@ -935,7 +994,7 @@ class RubbleWorld {
   }
 
   addParticle(m, v, w) {
-    if (this.flying.length >= MAX_FLYING) {
+    if (this.flying.length >= this.settings.maxFlying) {
       const old = this.flying.shift();
       this.poolFly.remove(old);
     }
@@ -974,7 +1033,7 @@ class RubbleWorld {
     if (m.restOn) (m.restOn.microOn || (m.restOn.microOn = [])).push(m);
     this.resting.add(m);
     this.poolRest.add(m);
-    if (this.resting.size > MAX_RESTING) {
+    if (this.resting.size > this.settings.maxResting) {
       const oldest = this.resting.values().next().value;
       this.resting.delete(oldest);
       this.poolRest.remove(oldest);
@@ -1080,9 +1139,9 @@ class RubbleWorld {
       p.pool.writeTransform(p);
     }
     // Too many bodies: the slowest ones settle (they are resting, or almost).
-    if (this.dynamicCount > MAX_DYNAMIC) {
+    if (this.dynamicCount > this.settings.maxSections) {
       const candidates = Array.from(this.bodies).filter((p) => p.age > 0.5).sort((a, b) => a.rest - b.rest);
-      let excess = this.dynamicCount - MAX_DYNAMIC;
+      let excess = this.dynamicCount - this.settings.maxSections;
       for (const p of candidates) {
         if (excess-- <= 0) break;
         if (p.rest > 0) this.settle(p);
@@ -1244,28 +1303,25 @@ class RubbleWorld {
       result = { t: best, x: ox + dx * best, y: oy + dy * best, z: oz + dz * best, nx: n[0], ny: n[1], nz: n[2],
         kind: 'piece', piece: bestPiece, axis, sign };
     }
-    for (const car of this.cars) {
-      if (car.wrecked) continue;
-      const obj = car.obj;
-      const p = { c: [obj.getCenterXInScene(), obj.getCenterYInScene(), obj.getCenterZInScene()],
-        h: [obj.getWidth() * 0.42, obj.getHeight() * 0.42, obj.getDepth() * 0.42], q: null };
-      const t = rayPiece(p, o, d, best, _hit);
-      if (t < best) {
-        best = t;
-        const n = [0, 0, 0];
-        n[_hit[1]] = _hit[2];
-        result = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: n[0], ny: n[1], nz: n[2], kind: 'car', car };
-      }
-    }
-    for (const box of this.backdrop) {
+    const boxHit = (box, kind, extra) => {
       const t = rayPiece(box, o, d, best, _hit);
-      if (t < best) {
-        best = t;
-        const n = [0, 0, 0];
-        n[_hit[1]] = _hit[2];
-        result = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: n[0], ny: n[1], nz: n[2], kind: 'backdrop' };
-      }
+      if (t >= best) return;
+      best = t;
+      const n = [0, 0, 0];
+      n[_hit[1]] = _hit[2];
+      if (box.q) qRot(box.q, n, n);
+      result = Object.assign({ t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: n[0], ny: n[1], nz: n[2], kind }, extra);
+    };
+    const box = { c: [0, 0, 0], h: [0, 0, 0], q: null };
+    for (const wreckable of this.wreckables) {
+      if (wreckable.wrecked) continue;
+      const obj = wreckable.obj;
+      box.c[0] = obj.getCenterXInScene(); box.c[1] = obj.getCenterYInScene(); box.c[2] = obj.getCenterZInScene();
+      box.h[0] = obj.getWidth() * 0.42; box.h[1] = obj.getHeight() * 0.42; box.h[2] = obj.getDepth() * 0.42;
+      box.q = obj.getAngle() ? qAxis(0, 0, 1, obj.getAngle() * DEG) : null;
+      boxHit(box, 'object', { wreckable });
     }
+    for (const solid of this.solids) boxHit(solid, solid.kind, null);
     if (dz < -1e-6) {
       const t = -oz / dz;
       if (t > 0 && t < best) result = { t, x: ox + dx * t, y: oy + dy * t, z: 0, nx: 0, ny: 0, nz: 1, kind: 'ground' };

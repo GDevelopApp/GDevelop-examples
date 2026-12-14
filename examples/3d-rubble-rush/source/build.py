@@ -2,7 +2,8 @@
 
 Starts from the GDevelop "first person shooter" starter (player controller,
 pointer lock, crosshair, 3D particles, camera shake extensions), then adds the
-city, the Demolition extension (engine2/*.js), the HUD, the touch controls,
+city (Building objects), the Destruction, Destructible buildings and helper
+extensions (extensions.py, engine/*.js, buildings/*.js), the HUD, the touch controls,
 the title scene, the scene events and the gameplay tests (tests/*.js).
 
 Models, sounds, particle presets and the title menu and pause dialog are
@@ -25,6 +26,7 @@ EXTENSIONS_SRC = os.environ.get('GDEVELOP_EXTENSIONS') or os.path.join(
 BASE = os.path.join(STARTER, 'starting-first-person-shooter.json')
 sys.path.insert(0, HERE)
 from glb_bounds import bounds  # noqa: E402
+import extensions  # noqa: E402
 
 base = json.load(open(BASE))
 project = copy.deepcopy(base)
@@ -265,8 +267,8 @@ crosshair = copy.deepcopy(base_objects['Crosshair'])
 crosshair['content'].update({'Color': '255;255;255', 'TargetColor': '255;120;60', 'MaxSpread': 14})
 add_object(crosshair, 'HUD')
 
-# Buildings are not objects: the Demolition extension generates and draws their pieces.
-# The engine reads the material images: these objects, never placed, make the scene load them.
+# The Destruction extension reads the material images of the pieces: these objects, never placed, make the scene
+# load them.
 MAT_IMAGES = sorted('mat/' + os.path.splitext(f)[0] for f in os.listdir(os.path.join(GAME, 'assets', 'mat')))
 for k in range(0, len(MAT_IMAGES), 6):
     names = (MAT_IMAGES[k:k + 6] * 6)[:6]
@@ -275,7 +277,13 @@ for k in range(0, len(MAT_IMAGES), 6):
     folder[-1] = ('Technical', 'MaterialPalette%d' % (k // 6 + 1))
 cube('Ground', 'gen/asphalt.png', 18000, 18000, 60, [physics('Static', friction=0.9)], shadow=False, repeat=True, tile=0.25)
 folder[-1] = ('World', 'Ground')
-cube('Sidewalk', 'gen/sidewalk.png', 100, 100, 8, [physics('Static', friction=0.9)], shadow=False, repeat=True, tile=0.6,
+# Sidewalks are drawn by the Destruction extension, with the pieces (one draw call for all of them): they never
+# break, and debris land on them.
+DESTRUCTIBLE_SIDEWALK = {'name': 'Destructible', 'type': 'Destruction::Destructible', 'Material': 'sidewalk',
+                         'Breakable': False, 'GroundForDebris': True, 'PartSize': 2, 'Strength': 0, 'Density': 0,
+                         'FragmentSize': 0, 'SidewaysReach': 0, 'HangingReach': 0}
+cube('Sidewalk', 'gen/sidewalk.png', 100, 100, 8, [physics('Static', friction=0.9), DESTRUCTIBLE_SIDEWALK], shadow=False,
+     repeat=True, tile=0.6,
      faces={'left': 'gen/concrete.png', 'right': 'gen/concrete.png', 'top': 'gen/concrete.png', 'bottom': 'gen/concrete.png'})
 folder[-1] = ('World', 'Sidewalk')
 cube('RoadLine', 'gen/road_dashes.png', 220, 10, 1, shadow=False, repeat=True)
@@ -289,9 +297,11 @@ CAR_SCALE = 80
 CARS = [('CarSedan', '3D Cars/Sedan.glb'), ('CarTaxi', '3D Cars/Taxi.glb'), ('CarPolice', '3D Cars/Police.glb'),
         ('CarVan', '3D Cars/Van.glb'), ('CarSuv', '3D Cars/Suv.glb'), ('CarTruck', '3D Cars/Truck.glb'),
         ('CarHatch', '3D Cars/Hatchback Sports.glb'), ('CarDelivery', '3D Cars/Delivery.glb')]
+# Blasts push and damage the cars: at 0 health they are wrecked (with a blast) and the events replace them by a wreck.
+WRECKABLE_CAR = {'name': 'Wreckable', 'type': 'Destruction::Wreckable', 'Health': 140, 'ExplosionRadius': 70}
 for name, src in CARS:
-    model(name, src, CAR_SCALE, rot_z=90, behaviors=[physics('Dynamic', density=3.0, friction=0.7, damping=0.3)],
-          folder_name='Cars')
+    model(name, src, CAR_SCALE, rot_z=90, behaviors=[physics('Dynamic', density=3.0, friction=0.7, damping=0.3),
+                                                    dict(WRECKABLE_CAR)], folder_name='Cars')
 model('CarWreck', '3D Toon Shooter/Prop/Debris Broken Car.glb', 38, rot_z=90,
       behaviors=[physics('Dynamic', density=3.0, friction=0.8, damping=0.3)], folder_name='Cars')
 
@@ -304,7 +314,13 @@ model('Dumpster', '3D City Kit (Roads)/Props/Dumpster.glb', 420, rot_z=90, behav
       folder_name='Props')
 
 model('Rocket', '3D Blaster Kit/Projectile/Bullet Foam Tip Thick.glb', 700, rot_z=90, shadow=False, folder_name='Weapons')
-model('Charge', '3D Blaster Kit/Weapon/Grenade B.glb', 150, shadow=False, folder_name='Weapons')
+objects[-1]['variables'] = [{'name': n, 'type': 'number', 'value': v} for n, v in
+                            [('DirectionX', 0), ('DirectionY', 0), ('DirectionZ', 0), ('Life', 3)]]
+# A charge sticks on the piece it is planted on: it falls with it.
+model('Charge', '3D Blaster Kit/Weapon/Grenade B.glb', 150, shadow=False, folder_name='Weapons',
+      behaviors=[{'name': 'StuckOnPiece', 'type': 'Destruction::StuckOnPiece', 'Margin': 0}])
+objects[-1]['variables'] = [{'name': 'Armed', 'type': 'boolean', 'value': False},
+                            {'name': 'Fuse', 'type': 'number', 'value': 0}]
 # First person weapons, drawn on the "Gun Layer" with its own camera.
 for name, src, scale in [('ViewRocket', '3D Blaster Kit/Weapon/Blaster H.glb', 900),
                          ('ViewCutter', '3D Blaster Kit/Weapon/Blaster P.glb', 760),
@@ -357,6 +373,11 @@ text('MessageText', '', 40, color='255;210;80', bold=True, align='center', outli
 text('Popup', '', 26, color='255;255;255', bold=True, outline=True)
 text('TitleText', 'RUBBLE RUSH', 64, font='TitleFont', color='255;120;50', align='center', outline=True)
 text('BodyText', '', 22, align='center')
+# Performance overlay (F2) and quality presets (F3).
+text('DebugText', '', 15, color='170;255;170', folder_name='HUD')['behaviors'].append(
+    {'name': 'Anchor', 'type': 'AnchorBehavior::AnchorBehavior', 'leftEdgeAnchor': 2, 'rightEdgeAnchor': 0,
+     'topEdgeAnchor': 0, 'bottomEdgeAnchor': 0, 'relativeToOriginalWindowSize': True,
+     'useLegacyBottomAndRightAnchors': False})
 
 
 def anchor(left=0, right=0, top=0, bottom=0):
@@ -424,29 +445,50 @@ ui_button('MainMenuButton', 'Main menu')
 import math, random  # noqa: E402
 BASEZ = 8
 EXTENT = 2600
-# Buildings: name, x, y (scene units, corner), width and depth (meters), floors, style, rows of the sign atlas.
-# Scene units: 44 per meter (the player is 1.8 m tall).
+M_PX = 44
+# Height (m) of the buildings of each style: ground floor, then each floor (as the generator of the
+# DestructibleBuildings extension). The depth of a Building instance gives its number of floors.
+STYLE_FLOORS = {'hotel': (4.8, 3.4), 'brick': (4.3, 3.2), 'warehouse': (4.6, 4.0), 'tower': (5.0, 3.6),
+                'shops': (4.3, 3.2), 'office': (4.6, 3.5), 'clock': (4.6, 3.6), 'house': None}
+STYLE_CHOICE = {'hotel': 'Hotel', 'brick': 'Apartments', 'warehouse': 'Warehouse', 'tower': 'GlassTower',
+                'shops': 'Shops', 'office': 'OfficeBlock', 'clock': 'ClockTower', 'house': 'House'}
+
+
+def building_height(style, floors):
+    if STYLE_FLOORS[style] is None:
+        return 9.5
+    ground, floor = STYLE_FLOORS[style]
+    return ground + (floors - 1) * floor
+
+
+def building_object(name, style, folder_name, **properties):
+    """A Building object of the DestructibleBuildings extension: its properties are the same for all its instances."""
+    content = {'Style': STYLE_CHOICE[style]}
+    content.update(properties)
+    return add_object({'name': name, 'type': 'DestructibleBuildings::Building', 'content': content,
+                       'childrenContent': {}}, folder_name)
+
+
+# The buildings of the game: name, object, x, y (scene units, corner), width and depth (meters), floors, style,
+# rows of the sign atlas, and for the ones the player can walk into: the side of the open door and of the stairs.
+# Their name gives their seed: the same names give the same buildings.
 BUILDINGS = [
-    ('Grand Hotel', 560, -1160, 17.0, 13.6, 8, 'hotel', [1, 2, 3]),
-    ('Brick Flats', -1160, -1010, 13.6, 10.2, 6, 'brick', [5, 7]),
-    ('Old Mill', -1610, -1460, 10.2, 10.2, 4, 'warehouse', []),
-    ('Glass Tower', 560, 560, 13.6, 13.6, 12, 'tower', [6]),
-    ('Corner Shops', -1310, 560, 17.0, 10.2, 4, 'shops', [4, 1, 7, 3]),
-    ('Office Block', 1460, -860, 13.6, 13.6, 7, 'office', [6]),
-    ('Clock Tower', -860, 1260, 10.2, 10.2, 9, 'clock', [2]),
-    ('Family House', 1500, 760, 10.2, 8.6, 2, 'house', []),
+    ('Grand Hotel', 'GrandHotel', 560, -1160, 17.0, 13.6, 8, 'hotel', [1, 2, 3], {}),
+    ('Brick Flats', 'BrickFlats', -1160, -1010, 13.6, 10.2, 6, 'brick', [5, 7], {}),
+    ('Old Mill', 'OldMill', -1610, -1460, 10.2, 10.2, 4, 'warehouse', [], {'Entrance': 'Back', 'Stairs': 'Left'}),
+    ('Glass Tower', 'GlassTower', 560, 560, 13.6, 13.6, 12, 'tower', [6], {}),
+    ('Corner Shops', 'CornerShops', -1310, 560, 17.0, 10.2, 4, 'shops', [4, 1, 7, 3], {}),
+    ('Office Block', 'OfficeBlock', 1460, -860, 13.6, 13.6, 7, 'office', [6], {'Entrance': 'Back', 'Stairs': 'Left'}),
+    ('Clock Tower', 'ClockTower', -860, 1260, 10.2, 10.2, 9, 'clock', [2], {}),
+    ('Family House', 'FamilyHouse', 1500, 760, 10.2, 8.6, 2, 'house', [],
+     {'Entrance': 'Front', 'Stairs': 'Right', 'StairsTop': 'TopFloor'}),
 ]
-# Buildings the player can walk into (entrance: side of the open door, 0 = toward -y, 1 = +x, 2 = +y, 3 = -x)
-# and climb (stairs: side of the stairwell, mirrored toward +y if flip, number of levels served).
-WALKABLE = {
-    'Office Block': {'entrance': 2, 'stairs': {'side': 'left', 'flip': True, 'levels': 7}},
-    'Old Mill': {'entrance': 2, 'stairs': {'side': 'left', 'flip': True, 'levels': 4}},
-    'Family House': {'entrance': 0, 'stairs': {'side': 'right', 'levels': 1}},
-}
-# Height of the ground: sidewalks are raised, roads are at 0.
-GROUND = [[x0, y0, x0 + EXTENT - 350, y0 + EXTENT - 350, BASEZ] for x0 in (-EXTENT, 350) for y0 in (-EXTENT, 350)]
-# The skyline: rows of buildings along the street around the play area, facing it, generated like the buildings
-# of the game but only drawn (they neither break nor collide; shots stop on them). A road of 700 crosses each row.
+for name, obj_name, x, y, w, d, floors, style, signs, extra in BUILDINGS:
+    building_object(obj_name, style, 'Buildings', BuildingName=name, Signs=','.join(str(s) for s in signs), **extra)
+
+# The skyline: rows of buildings along the street around the play area, facing it. They never break and only
+# collide with the player (rays stop on them): "Building" objects that are not destructible, simplified to
+# their facades. A road of 700 crosses each row.
 RING = 700
 RING_OUTER = EXTENT + RING
 OUTER = 4600
@@ -458,19 +500,30 @@ for k in (-1, 1):
     for a0, a1 in ((-RING_OUTER, -350), (350, RING_OUTER)):
         x0, x1 = (RING_OUTER, OUTER) if k > 0 else (-OUTER, -RING_OUTER)
         OUTER_BLOCKS.append((x0, a0, x1, a1))
-# Rows of the sign atlas with shop names (row 0 is the Grand Hotel, row 6 "OFFICES").
-SHOP_SIGNS = [1, 2, 3, 4, 5, 7]
 SKYLINE_STYLES = [('brick', 4, 7), ('brick', 3, 6), ('shops', 3, 5), ('shops', 4, 6), ('hotel', 6, 9),
                   ('office', 6, 10), ('warehouse', 3, 4), ('tower', 10, 15)]
 SKYLINE_SIZES = {'brick': (10.4, 15.6), 'shops': (11.2, 16.8), 'hotel': (14.5, 20.3), 'office': (12.6, 18.0),
                  'warehouse': (13.6, 20.4), 'tower': (12.0, 16.5)}
+# One object per style (its instances differ by their position: they get their own seed).
+for style in ['brick', 'shops', 'hotel', 'office', 'warehouse', 'tower']:
+    building_object('Skyline' + STYLE_CHOICE[style], style, 'Skyline', Destructible=False, Simplified=True,
+                    Facades='Front', Collisions=False)
+# Angle of the buildings of each row, so that their front faces the street.
+ROW_ANGLE = {0: 180, 1: -90, 2: 0, 3: 90}
 skyline_random = random.Random(11)
+skyline = []
 
 
-def skyline_row(side, a_from, a_to, corridor_end):
+def skyline_building(style, cx, cy, width, depth, floors, angle):
+    """width: along the street; depth: from the street (meters). (cx, cy): center of the footprint."""
+    skyline.append({'object': 'Skyline' + STYLE_CHOICE[style], 'cx': cx, 'cy': cy, 'w': width * M_PX, 'h': depth * M_PX,
+                    'd': building_height(style, floors) * M_PX, 'angle': angle})
+
+
+def skyline_row(side, a_from, a_to, corner_end):
     """Buildings along the street side `side` (0: north row, facing +y; 1: east, facing -x; 2: south; 3: west),
-    from a_from to a_to along the row; the building at corridor_end (a_from or a_to) also faces the main road."""
-    out = []
+    from a_from to a_to along the row. The building at corner_end also faces the main road: an office block or
+    a tower, which have facades all around."""
     a = a_from
     while a_to - a > 6 * M_PX:
         style, f0, f1 = skyline_random.choice(SKYLINE_STYLES)
@@ -479,52 +532,37 @@ def skyline_row(side, a_from, a_to, corridor_end):
         if (a_to - a) / M_PX - width < 6:
             width = (a_to - a) / M_PX
         depth = skyline_random.uniform(11, 16)
-        setback = 1.6 * M_PX
-        front = {0: 2, 2: 0, 1: 3, 3: 1}[side]
-        fronts = [front]
+        floors = skyline_random.randint(f0, f1)
         a0, a1 = a, a + width * M_PX
-        if abs(a0 - corridor_end) < 1:
-            fronts.append(3 if side in (0, 2) else 0)
-        if abs(a1 - corridor_end) < 1:
-            fronts.append(1 if side in (0, 2) else 2)
+        if (abs(a0 - corner_end) < 1 or abs(a1 - corner_end) < 1) and style not in ('office', 'tower'):
+            style = 'office'
+            floors = min(10, max(6, floors))
+        setback = 1.6 * M_PX
+        mid = (a0 + a1) / 2
         if side == 0:
-            x, y, w, d = a0, -RING_OUTER - setback - depth * M_PX, width, depth
+            cx, cy = mid, -RING_OUTER - setback - depth * M_PX / 2
         elif side == 2:
-            x, y, w, d = a0, RING_OUTER + setback, width, depth
+            cx, cy = mid, RING_OUTER + setback + depth * M_PX / 2
         elif side == 1:
-            x, y, w, d = RING_OUTER + setback, a0, depth, width
+            cx, cy = RING_OUTER + setback + depth * M_PX / 2, mid
         else:
-            x, y, w, d = -RING_OUTER - setback - depth * M_PX, a0, depth, width
-        out.append({'name': 'Skyline %d' % (len(skyline) + len(out)), 'x': round(x, 1), 'y': round(y, 1),
-                    'w': round(w, 2), 'd': round(d, 2), 'floors': skyline_random.randint(f0, f1), 'style': style,
-                    'signs': skyline_random.sample(SHOP_SIGNS, 3), 'fronts': fronts, 'baseZ': BASEZ})
+            cx, cy = -RING_OUTER - setback - depth * M_PX / 2, mid
+        skyline_building(style, cx, cy, width, depth, floors, ROW_ANGLE[side])
         # Now and then a narrow alley between two buildings.
         a = a1 + (skyline_random.choice([0, 0, 0, 2.5]) * M_PX)
-    return out
 
 
-M_PX = 44
-skyline = []
 for side in range(4):
     # The north and south rows go on past the corners, behind the ends of the east and west rows.
     end = RING_OUTER + (16.6 * M_PX if side in (0, 2) else 0)
-    for a_from, a_to, corridor_end in ((-end, -350 - 1.6 * M_PX, -350 - 1.6 * M_PX),
-                                       (350 + 1.6 * M_PX, end, 350 + 1.6 * M_PX)):
-        skyline += skyline_row(side, a_from, a_to, corridor_end)
+    for a_from, a_to, corner_end in ((-end, -350 - 1.6 * M_PX, -350 - 1.6 * M_PX),
+                                     (350 + 1.6 * M_PX, end, 350 + 1.6 * M_PX)):
+        skyline_row(side, a_from, a_to, corner_end)
 # At the end of each main road, a taller building closes the view.
-for side, (x, y, w, d, fronts) in enumerate([(-9 * M_PX, -OUTER - 18 * M_PX, 18, 16, [2]),
-                                              (OUTER + 2 * M_PX, -9 * M_PX, 16, 18, [3]),
-                                              (-9 * M_PX, OUTER + 2 * M_PX, 18, 16, [0]),
-                                              (-OUTER - 18 * M_PX, -9 * M_PX, 16, 18, [1])]):
-    style = ['hotel', 'office', 'tower', 'hotel'][side]
-    skyline.append({'name': 'Skyline end %d' % side, 'x': x, 'y': y, 'w': w, 'd': d,
-                    'floors': [10, 12, 16, 9][side], 'style': style, 'signs': skyline_random.sample(SHOP_SIGNS, 3), 'fronts': fronts,
-                    'baseZ': 0})
-city_layout = {'buildings': [dict({'name': n, 'x': x, 'y': y, 'w': w, 'd': d, 'floors': f, 'style': st, 'signs': sg,
-                                   'baseZ': BASEZ}, **WALKABLE.get(n, {})) for n, x, y, w, d, f, st, sg in BUILDINGS],
-               'ground': GROUND, 'backdrop': skyline,
-               # The sidewalks of the skyline, drawn with it (a block of sidewalk object would cost ~6 draw calls).
-               'backdropBoxes': [[x0, y0, 0, x1, y1, BASEZ, 'sidewalk'] for x0, y0, x1, y1 in OUTER_BLOCKS]}
+for side, (cx, cy) in enumerate([(0, -OUTER - 10 * M_PX), (OUTER + 10 * M_PX, 0), (0, OUTER + 10 * M_PX),
+                                 (-OUTER - 10 * M_PX, 0)]):
+    skyline_building(['hotel', 'office', 'tower', 'hotel'][side], cx, cy, 18, 16, [10, 12, 16, 9][side],
+                     ROW_ANGLE[side])
 
 instances = []
 
@@ -552,6 +590,18 @@ for qx in (-1, 1):
         x0 = 350 if qx > 0 else -EXTENT
         y0 = 350 if qy > 0 else -EXTENT
         inst('Sidewalk', x0, y0, 0, w=EXTENT - 350, h=EXTENT - 350, d=BASEZ, locked=True)
+# The sidewalks of the skyline.
+for x0, y0, x1, y1 in OUTER_BLOCKS:
+    inst('Sidewalk', x0, y0, 0, w=x1 - x0, h=y1 - y0, d=BASEZ, locked=True)
+# The buildings: the width and height of an instance are its footprint, its depth its height (the number of
+# floors follows). Turned, it turns around its center.
+for name, obj_name, x, y, w, d, floors, style, signs, extra in BUILDINGS:
+    inst(obj_name, x, y, BASEZ, w=round(w * M_PX, 2), h=round(d * M_PX, 2),
+         d=round(building_height(style, floors) * M_PX, 2))
+for b in skyline:
+    z = BASEZ if abs(b['cx']) < OUTER and abs(b['cy']) < OUTER else 0
+    inst(b['object'], round(b['cx'] - b['w'] / 2, 1), round(b['cy'] - b['h'] / 2, 1), z, angle=b['angle'],
+         w=round(b['w'], 1), h=round(b['h'], 1), d=round(b['d'], 1))
 # Lane markings and crosswalks.
 # Each road arm has one dashed line, repeating its texture (a single draw call).
 # They go on through the streets of the skyline.
@@ -635,6 +685,7 @@ inst('BodyText', 360, 270, layer='Overlay', w=560, h=200)
 inst('PlayAgainButton', 400, 490, layer='Overlay', w=230, h=65)
 inst('MainMenuButton', 650, 490, layer='Overlay', w=230, h=65)
 inst('PauseDialog', 640 - 230, 150, layer='UI')
+inst('DebugText', 1280 - 24 - 67 - 16 - 330, 30, layer='HUD', w=330, h=80)
 
 # Touch controls (top-left corners, for 1280x720: the buttons follow the right edge of the screen).
 inst('PauseButton', 1280 - 24 - 67, 24, layer='HUD')
@@ -683,15 +734,6 @@ def js(code, objects=''):
 
 
 ONCE = cond('BuiltinCommonInstructions::Once')
-
-
-def D(name, *params):
-    """Call of an action/condition of the Demolition extension."""
-    return act('Demolition::' + name, '', *params, '')
-
-
-def DC(name, *params, inverted=False):
-    return cond('Demolition::' + name, '', *params, '', inverted=inverted)
 
 
 def set_text(obj, value):
@@ -792,14 +834,118 @@ WEAPON_HINTS = {
               'TAP  plant a charge  -  BLAST BUTTON  detonate', 'TAP  to punch through a wall'],
 }
 
+def X(name, *params):
+    """Action of the Destruction extension."""
+    return act('Destruction::' + name, '', *params, '')
+
+
+def XC(name, *params, inverted=False):
+    """Condition of the Destruction extension."""
+    return cond('Destruction::' + name, '', *params, '', inverted=inverted)
+
+
+def ray(origin, direction, max_distance, glass='Stop', inverted=False):
+    return XC('Raycast', *origin, *direction, str(max_distance), '"%s"' % glass, inverted=inverted)
+
+
+def set_xyz(prefix, xyz):
+    return [set_var(prefix + axis, value) for axis, value in zip('XYZ', xyz)]
+
+
+def muzzle(forward, right, down):
+    """A point in front of the eye, on the right and below it, where the weapon is held."""
+    return ['EyeX + AimX * %s + RightX * %s' % (forward, right), 'EyeY + AimY * %s + RightY * %s' % (forward, right),
+            'EyeZ + AimZ * %s - %s' % (forward, down)]
+
+
+def create_at(obj, xyz):
+    """Create an object centered on a point."""
+    return [act('Create', '', obj, xyz[0], xyz[1], '""'),
+            act('SetCenter', obj, '=', xyz[0], '=', xyz[1]),
+            act('Scene3D::Base3DBehavior::SetCenterZ', obj, 'Object3D', '=', xyz[2])]
+
+
+def for_each(obj, conds=(), acts=(), subs=None):
+    e = {'type': 'BuiltinCommonInstructions::ForEach', 'object': obj, 'conditions': list(conds), 'actions': list(acts)}
+    if subs:
+        e['events'] = list(subs)
+    return e
+
+
+def play(sound, volume, pitch):
+    return act('PlaySound', '', sound, '', str(volume), pitch)
+
+
+
+def destruction_settings():
+    """The effects and sounds of the destruction, and its quality."""
+    return [ev([cond('DepartScene', '')], [
+        X('SetEffectObject', '"%s"' % kind, '"%s"' % obj) for kind, obj in
+        [('Explosion', 'Explosion'), ('ExplosionSmoke', 'ExplosionSmoke'), ('Dust', 'Dust'), ('DebrisSmoke', 'DebrisSmoke'),
+         ('Sparks', 'Sparks')]] + [
+        X('SetSound', '"%s"' % kind, '"%s"' % sounds) for kind, sounds in
+        [('Explosion', 'Explosion1, Explosion2, Explosion3'), ('Collapse', 'Rumble'), ('Crush', 'Impact'),
+         ('Impact', 'Impact2')]])]
+
+
+def for_each_demolished():
+    return ev([cond('BuiltinCommonInstructions::CompareNumbers', 'Destruction::DemolishedBuildingsCount()', '>', '0')],
+              add_points('5000 * Destruction::DemolishedBuildingsCount()', 'BUILDING DOWN') +
+              message('ToUpperCase(Destruction::DemolishedBuildingName(0)) + " DEMOLISHED"'))
+
+
+def aim_target():
+    """What the crosshair points at (Target, AimDistance): the actions, then the event of the ray."""
+    return [set_var('AimDistance', '-1')] + set_xyz('Target', ['EyeX + AimX * 7000', 'EyeY + AimY * 7000',
+                                                             'EyeZ + AimZ * 7000'])
+
+
+def aim_target_events():
+    return [ev([ray(EYE, AIM, 7000)], set_xyz('Target', ['Destruction::RayHitX()', 'Destruction::RayHitY()',
+                                                         'Destruction::RayHitZ()']) +
+               [set_var('AimDistance', 'Destruction::RayHitDistance()')])]
+
+
+def orbit_camera():
+    """Slowly circle above the city (behind the title menu and the results)."""
+    center_x, center_y, radius, height = -200, -300, 2900, 2300
+    return [set_var('OrbitTime', 'TimeDelta()', '+'), set_var('OrbitAngle', '2.2 + OrbitTime * 0.05'),
+            act('SetCameraX', '', '=', '%d + cos(OrbitAngle) * %d' % (center_x, radius), '""', ''),
+            act('SetCameraY', '', '=', '%d + sin(OrbitAngle) * %d' % (center_y, radius), '""', ''),
+            act('Scene3D::SetCameraZ', '', '=', str(height), '""', ''),
+            # Same convention as the first person camera: angle = yaw + 90, rotation X = pitch + 90.
+            act('SetCameraAngle', '', '=', 'ToDeg(atan2(%d - CameraY(""), %d - CameraX(""))) + 90' % (center_y, center_x),
+                '""', ''),
+            act('Scene3D::SetCameraRotationX', '', '=', '90 - ToDeg(atan2(%d, %d))' % (height - 300, radius), '""', '')]
+
+
+EYE = ('EyeX', 'EyeY', 'EyeZ')
+AIM = ('AimX', 'AimY', 'AimZ')
+
+
+def add_points(points, label):
+    """Points, multiplied by the chain, with a big popup."""
+    return [set_var('Chain', '1', '+'), act('ResetTimer', '', '"Chain"'),
+            set_var('Gained', 'round(%s * Multiplier)' % points), set_var('Score', 'Gained', '+'),
+            act('ScorePopups::Show', '', 'Popup', '"HUD"', '"%s  +" + NumberFormatting::FormatNumber(Gained)' % label, 'yes', '')]
+
+
+def message(text_expr):
+    return [act('SetStringVariable', 'Message', '=', text_expr), act('ResetTimer', '', '"Message"')]
+
+
+ROCKET_SPEED = 3600
+ROCKET_RADIUS = round(1.55 * M_PX, 1)
+CHARGE_RADIUS = round(2.4 * M_PX, 1)
+MAX_CHARGES = 5
+
 events = [
-    comment('Rubble Rush: tear the city down before the time runs out. The destruction itself (blocks, '
-            'structural collapse, explosions, cutter, charges, score) is handled by the "Demolition" extension.'),
+    comment('Rubble Rush: tear the city down before the time runs out. The buildings are "Building" objects of the '
+            '"Destructible buildings" extension; the destruction itself (pieces, structural collapse, blasts, holes '
+            'and cuts) is done by the "Destruction" extension. The weapons and the score are made with its actions, '
+            'conditions and expressions.'),
     group('Start of the round', [
         ev([cond('DepartScene', '')], [
-            D('Reset'),
-            D('BuildCity', '"CityLayout"'),
-            D('RegisterCars', '"' + ','.join(n for n, _ in CARS) + '"'),
             set_svar('State', 'playing'),
             set_var('Weapon', '1'),
             act('HideLayer', '', '"Overlay"'),
@@ -808,6 +954,7 @@ events = [
             act('Cache', 'ViewCannon'),
             act('Cache', 'Boundary'),
             act('Cache', 'MovementJoystick'),
+            act('Cache', 'DebugText'),
             act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::ActivateControl', 'MovementJoystick', '', ''),
             act('CameraShake::SetLayerShakable', '', 'yes', '"Gun Layer"', ''),
             act('CameraShake::SetLayerShakable', '', 'yes', '"Crosshair Layer"', ''),
@@ -817,8 +964,9 @@ events = [
             act('ResetTimer', '', '"RocketCooldown"'),
             act('ResetTimer', '', '"CannonCooldown"'),
             act('ResetTimer', '', '"LockClick"'),
+            act('ResetTimer', '', '"Popup"'),
         ]),
-    ]),
+    ] + destruction_settings()),
     group('Controls', control_kind_at_start() + [
         comment('Show the touch controls or the keys of the weapons when the controls change.'),
         ev([cond('StringVariable', 'ControlKind', '!=', 'ShownControlKind')],
@@ -879,8 +1027,7 @@ events = [
         ev([], [act('SetBooleanVariable', 'WasLocked', 'False', '')]),
         ev([KEYBOARD, LOCKED], [act('SetBooleanVariable', 'WasLocked', 'True', '')]),
         ev([cond('PauseMenu::PauseDialog::WasOpened', 'PauseDialog', '')],
-           [act('MousePointerLock::ExitPointerLock', '', ''), D('SetCutterActive', 'no'),
-            act('SetBooleanVariable', 'WasLocked', 'False', '')]),
+           [act('MousePointerLock::ExitPointerLock', '', ''), act('SetBooleanVariable', 'WasLocked', 'False', '')]),
         ev([cond('PauseMenu::PauseDialog::WasResumed', 'PauseDialog', ''), KEYBOARD],
            [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
     ]),
@@ -896,6 +1043,18 @@ events = [
             act('Scene3D::SetCameraRotationY', '', '=', 'Player.Object3D::RotationX()', '""', ''),
             act('SetCameraAngle', '', '=', 'Player.Angle() + 90', '""', ''),
         ]),
+        comment('Where the player looks: the eye, the direction of the crosshair (and the right of the player, where '
+                'the weapons are held), and what the crosshair points at.'),
+        ev([], set_xyz('Eye', ['CameraX("")', 'CameraY("")', 'Scene3D::CameraZ("")']) + [
+            set_var('Yaw', 'ToRad(CameraAngle("") - 90)'),
+            set_var('Pitch', 'ToRad(Scene3D::CameraRotationX("") - 90)'),
+        ] + set_xyz('Aim', ['cos(Yaw) * cos(Pitch)', 'sin(Yaw) * cos(Pitch)', 'sin(Pitch)']) + [
+            set_var('RightX', '-sin(Yaw)'), set_var('RightY', 'cos(Yaw)'),
+        ]),
+        comment('The distance shown next to the crosshair: a ray every 0.1 second is enough (a ray tests every '
+                'falling piece).'),
+        ev([cond('CompareTimer', '', '"Aim"', '>=', '0.1')], [act('ResetTimer', '', '"Aim"')] + aim_target(),
+           aim_target_events()),
     ]),
     group('Round timer', [
         ev([PLAYING], [set_var('TimeLeft', 'max(0, RoundDuration - TimerElapsedTime("Round"))')]),
@@ -910,7 +1069,7 @@ events = [
         ev([PLAYING, cond('IsMouseWheelScrollingUp', '')], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
         ev([PLAYING, NOT_PAUSED, or_(pad('RB', True), pad('Right', True))], [set_var('Weapon', 'mod(Weapon, 4) + 1')]),
         ev([PLAYING, NOT_PAUSED, or_(pad('LB', True), pad('Left', True))], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
-        ev([], [D('SetCutterActive', 'no')]),
+        ev([], [act('SetBooleanVariable', 'CutterOn', 'False', ''), set_var('Recoil', 'max(0, Recoil - TimeDelta() * 5)')]),
         comment('Fire with the mouse (pointer locked), the right trigger of a gamepad, the fire button of the touch '
                 'controls (held: it keeps firing while the finger drags away to aim) or a quick tap.'),
         ev([PLAYING, NOT_PAUSED, or_(
@@ -919,45 +1078,195 @@ events = [
                 and_(TOUCH, or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))),
                 and_(TOUCH, cond('BooleanVariable', 'TapShot', 'True', '')))], [], [
             ev([var_is('Weapon', '=', '1'), cond('CompareTimer', '', '"RocketCooldown"', '>=', '0.7')],
-               [act('ResetTimer', '', '"RocketCooldown"'), D('FireRocket')]),
-            ev([var_is('Weapon', '=', '2')], [D('SetCutterActive', 'yes')]),
-            ev([var_is('Weapon', '=', '3'), ONCE], [D('PlaceCharge')]),
+               [act('ResetTimer', '', '"RocketCooldown"'), act('SetBooleanVariable', 'FireRocket', 'True', '')]),
+            ev([var_is('Weapon', '=', '2')], [act('SetBooleanVariable', 'CutterOn', 'True', '')]),
+            ev([var_is('Weapon', '=', '3'), ONCE], [act('SetBooleanVariable', 'PlantCharge', 'True', '')]),
             ev([var_is('Weapon', '=', '4'), cond('CompareTimer', '', '"CannonCooldown"', '>=', '0.45')],
-               [act('ResetTimer', '', '"CannonCooldown"'), D('FireCannon')]),
+               [act('ResetTimer', '', '"CannonCooldown"'), act('SetBooleanVariable', 'FireCannon', 'True', '')]),
         ]),
         ev([PLAYING, NOT_PAUSED, var_is('Weapon', '=', '3'), or_(
                 and_(KEYBOARD, LOCKED, or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'),
                                            cond('KeyPressed', '', 'e'))),
                 and_(GAMEPAD, pad('LT')),
                 and_(TOUCH, button('DetonateButton'))), ONCE],
-           [D('DetonateCharges')]),
+           [act('SetBooleanVariable', 'Detonate', 'True', '')]),
         ev([], [act('SetBooleanVariable', 'TapShot', 'False', '')]),
     ]),
-    group('Destruction', [
-        comment('Physics, blasts and collapses (Demolition extension).'),
-        ev([], [D('Update')]),
-        ev([], [set_var('Shake', 'Demolition::TakeShake()')]),
-        ev([var_is('Shake', '>', '0.05')], [act('CameraShake::ShakeCamera', '', '0.12 + Shake * 0.5', '0', '0.25', '')]),
-        ev([var_is('Shake', '>', '0.3'), GAMEPAD], [act('Gamepads::A_Vibrate_controller', '', '1', '0.1 + Shake * 0.3', '')]),
-        comment('Values read by the HUD and the gameplay tests.'),
-        ev([], [
-            set_var('Score', 'Demolition::Score()'),
-            set_var('BuildingsDown', 'Demolition::BuildingsDown()'),
-            set_var('Tons', 'Demolition::Tons()'),
+    group('Rockets', [
+        comment('A rocket starts on the right of the eye, toward what the crosshair points at. It flies in a straight '
+                'line: each frame, a ray along its move tells if it hits something (it goes through windows).'),
+        ev([cond('BooleanVariable', 'FireRocket', 'True', '')],
+           [act('SetBooleanVariable', 'FireRocket', 'False', '')] + [act('SetBooleanVariable', 'RocketAimed', 'True', '')], aim_target_events()),
+        ev([cond('BooleanVariable', 'RocketAimed', 'True', '')],
+           [act('SetBooleanVariable', 'RocketAimed', 'False', '')] + set_xyz('Start', muzzle(40, 14, 10)) +
+           set_xyz('Direction', ['TargetX - StartX', 'TargetY - StartY', 'TargetZ - StartZ']) +
+           [set_var('Length', 'max(1, sqrt(DirectionX * DirectionX + DirectionY * DirectionY + DirectionZ * DirectionZ))')] +
+           create_at('Rocket', ['StartX', 'StartY', 'StartZ']) + [
+               act('SetNumberObjectVariable', 'Rocket', 'DirectionX', '=', 'DirectionX / Length'),
+               act('SetNumberObjectVariable', 'Rocket', 'DirectionY', '=', 'DirectionY / Length'),
+               act('SetNumberObjectVariable', 'Rocket', 'DirectionZ', '=', 'DirectionZ / Length'),
+               act('SetAngle', 'Rocket', '=', 'ToDeg(atan2(DirectionY, DirectionX))'),
+               act('Scene3D::Base3DBehavior::SetRotationY', 'Rocket', 'Object3D', '=', '-ToDeg(asin(clamp(DirectionZ / Length, -1, 1)))'),
+           ] + create_at('RocketTrail', ['StartX', 'StartY', 'StartZ']) + [
+               act('LinkedObjects::LinkObjects', '', 'Rocket', 'RocketTrail'),
+           ] + create_at('MuzzleFlash', muzzle(60, 14, 10)) + [
+               play('"RocketLaunch"', 70, '0.9 + RandomFloat(0.15)'),
+               set_var('Impact', 'max(Impact, 0.25)'), set_var('Recoil', '1'),
+           ]),
+        for_each('Rocket', [], [act('SetNumberObjectVariable', 'Rocket', 'Life', '-', 'TimeDelta()'),
+                                set_var('Step', '%d * TimeDelta()' % ROCKET_SPEED)], [
+            ev([XC('Raycast', 'Rocket.CenterX()', 'Rocket.CenterY()', 'Rocket.Object3D::CenterZ()',
+                   'Rocket.Variable(DirectionX)', 'Rocket.Variable(DirectionY)', 'Rocket.Variable(DirectionZ)', 'Step',
+                   '"Shatter"')],
+               [X('Explode', 'Destruction::RayHitX() - Rocket.Variable(DirectionX) * 6',
+                  'Destruction::RayHitY() - Rocket.Variable(DirectionY) * 6',
+                  'max(5, Destruction::RayHitZ() - Rocket.Variable(DirectionZ) * 6)', str(ROCKET_RADIUS), '1'),
+                act('SetNumberObjectVariable', 'Rocket', 'Life', '=', '-1'), set_var('Chain', '1', '+'),
+                act('ResetTimer', '', '"Chain"')]),
+            ev([cond('NumberObjectVariable', 'Rocket', 'Life', '>', '0')], [
+                act('SetCenter', 'Rocket', '+', 'Rocket.Variable(DirectionX) * Step', '+', 'Rocket.Variable(DirectionY) * Step'),
+                act('Scene3D::Base3DBehavior::SetCenterZ', 'Rocket', 'Object3D', '+', 'Rocket.Variable(DirectionZ) * Step'),
+            ], [
+                ev([cond('LinkedObjects::PickObjectsLinkedTo', '', 'RocketTrail', 'Rocket')], [
+                    act('SetCenter', 'RocketTrail', '=', 'Rocket.CenterX() - Rocket.Variable(DirectionX) * 30', '=',
+                        'Rocket.CenterY() - Rocket.Variable(DirectionY) * 30'),
+                    act('Scene3D::Base3DBehavior::SetCenterZ', 'RocketTrail', 'Object3D', '=',
+                        'Rocket.Object3D::CenterZ() - Rocket.Variable(DirectionZ) * 30'),
+                ]),
+            ]),
+            ev([cond('NumberObjectVariable', 'Rocket', 'Life', '<=', '0')], [], [
+                comment('At the end of its range, a rocket explodes in the air.'),
+                ev([cond('NumberObjectVariable', 'Rocket', 'Life', '>', '-1')],
+                   [X('Explode', 'Rocket.CenterX()', 'Rocket.CenterY()', 'Rocket.Object3D::CenterZ()', str(ROCKET_RADIUS), '1')]),
+                ev([cond('LinkedObjects::PickObjectsLinkedTo', '', 'RocketTrail', 'Rocket')], [act('Delete', 'RocketTrail', '')]),
+                ev([], [act('Delete', 'Rocket', '')]),
+            ]),
         ]),
+    ]),
+    group('Cannon', [
+        comment('A heavy shot: a round hole through what it hits (through windows), a push for a car or a falling piece.'),
+        ev([cond('BooleanVariable', 'FireCannon', 'True', '')],
+           [act('SetBooleanVariable', 'FireCannon', 'False', '')] + create_at('MuzzleFlash', muzzle(50, 16, 12)) + [
+               play('"CannonShot"', 75, '0.62 + RandomFloat(0.08)'),
+               set_var('Impact', 'max(Impact, 0.3)'), set_var('Recoil', '1'),
+               X('PunchHole', *EYE, *AIM, '6000', '22', '44'),
+           ], [
+            ev([cond('BuiltinCommonInstructions::CompareNumbers', 'Destruction::PunchedPieces()', '>', '0')],
+               [set_var('Chain', '1', '+'), act('ResetTimer', '', '"Chain"')]),
+        ]),
+    ]),
+    group('Cutter', [
+        comment('The beam cuts a thin slit where it hits, every frame while it is on. It starts at the muzzle of the '
+                'cutter and ends where the cut is (the hit of the last ray).'),
+        ev([cond('BooleanVariable', 'CutterOn', 'True', '')],
+           [X('Cut', *EYE, *AIM, '1600', '1')] + set_xyz('BeamEnd', ['EyeX + AimX * 1600', 'EyeY + AimY * 1600',
+                                                                     'EyeZ + AimZ * 1600']) +
+           [set_var('Recoil', 'max(Recoil, 0.15 + RandomFloat(0.1))')], [
+            ev([cond('BuiltinCommonInstructions::CompareNumbers', 'Destruction::RayHitDistance()', '>=', '0')],
+               set_xyz('BeamEnd', ['Destruction::RayHitX()', 'Destruction::RayHitY()', 'Destruction::RayHitZ()'])),
+            ev([], [act('LaserBeam3D::Draw', '', '""', *muzzle(60, 25, 19), 'BeamEndX', 'BeamEndY', 'BeamEndZ', '1.2', '')]),
+            ev([cond('BooleanVariable', 'CutterSound', 'False', '')],
+               [act('PlaySoundCanal', '', '"Laser"', '7', 'yes', '45', '1'),
+                act('SetBooleanVariable', 'CutterSound', 'True', '')]),
+        ]),
+        ev([cond('BooleanVariable', 'CutterOn', 'False', '')], [act('LaserBeam3D::Hide', '', '""', '')], [
+            ev([cond('BooleanVariable', 'CutterSound', 'True', '')],
+               [act('StopSoundCanal', '', '7'), act('SetBooleanVariable', 'CutterSound', 'False', '')]),
+        ]),
+    ]),
+    group('Charges', [
+        comment('A charge is planted where the crosshair points, up to 9 m away. It sticks on the piece it is on (the '
+                '"Stuck on a piece" behavior): it falls with it.'),
+        ev([cond('BooleanVariable', 'PlantCharge', 'True', '')], [act('SetBooleanVariable', 'PlantCharge', 'False', '')], [
+            ev([var_is('ChargesCount', '>=', str(MAX_CHARGES))],
+               message('"%d CHARGES MAX - DETONATE THEM FIRST"' % MAX_CHARGES)),
+            ev([var_is('ChargesCount', '<', str(MAX_CHARGES)), ray(EYE, AIM, 900)],
+               create_at('Charge', ['Destruction::RayHitX() + Destruction::RayHitNormalX() * 6',
+                                    'Destruction::RayHitY() + Destruction::RayHitNormalY() * 6',
+                                    'Destruction::RayHitZ() + Destruction::RayHitNormalZ() * 6']) +
+               [act('SetAngle', 'Charge', '=', 'ToDeg(atan2(Destruction::RayHitNormalY(), Destruction::RayHitNormalX()))'),
+                play('"Plant"', 60, '1')]),
+            ev([var_is('ChargesCount', '<', str(MAX_CHARGES)), ray(EYE, AIM, 900, inverted=True)],
+               message('"TOO FAR - GET CLOSER TO PLANT A CHARGE"')),
+        ]),
+        comment('Detonation: the charges blow one after the other.'),
+        ev([cond('BooleanVariable', 'Detonate', 'True', '')], [act('SetBooleanVariable', 'Detonate', 'False', ''),
+                                                               set_var('Fuse', '0')], [
+            for_each('Charge', [cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False')], [
+                act('SetBooleanObjectVariable', 'Charge', 'Armed', 'True', ''),
+                act('SetNumberObjectVariable', 'Charge', 'Fuse', '=', 'Fuse'), set_var('Fuse', '0.14', '+')]),
+            ev([var_is('Fuse', '>', '0')], [play('"Beep"', 60, '1.2')]),
+        ]),
+        comment('A blast next to a charge, or the loss of the piece it was on, sets it off.'),
+        ev([cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False'), XC('IsInBlast', 'Charge', '1.5')],
+           [act('SetBooleanObjectVariable', 'Charge', 'Armed', 'True', ''), act('SetNumberObjectVariable', 'Charge', 'Fuse', '=', '0.15')]),
+        ev([cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False'),
+            cond('Destruction::StuckOnPiece::HasLostItsPiece', 'Charge', 'StuckOnPiece', '')],
+           [act('SetBooleanObjectVariable', 'Charge', 'Armed', 'True', ''), act('SetNumberObjectVariable', 'Charge', 'Fuse', '=', '0.1')]),
+        ev([cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'True')],
+           [act('SetNumberObjectVariable', 'Charge', 'Fuse', '-', 'TimeDelta()')]),
+        for_each('Charge', [cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'True'),
+                            cond('NumberObjectVariable', 'Charge', 'Fuse', '<=', '0')], [
+            X('Explode', 'Charge.CenterX()', 'Charge.CenterY()', 'Charge.Object3D::CenterZ()', str(CHARGE_RADIUS), '2'),
+            set_var('Chain', '1', '+'), act('ResetTimer', '', '"Chain"'),
+            act('Delete', 'Charge', '')]),
+        ev([], [set_var('ChargesCount', '0')]),
+        ev([cond('ObjectVariableAsBoolean', 'Charge', 'Armed', 'False')],
+           [set_var('ChargesCount', 'PickedInstancesCount(Charge)')]),
+    ]),
+    group('Cars', [
+        comment('A wrecked car (its health reached 0: it exploded) is replaced by a burning wreck thrown in the air.'),
+        for_each('Cars', [cond('Destruction::Wreckable::WasWrecked', 'Cars', 'Wreckable', '')],
+                 [act('Create', '', 'CarWreck', 'Cars.X()', 'Cars.Y()', '""'),
+                  act('SetCenter', 'CarWreck', '=', 'Cars.CenterX()', '=', 'Cars.CenterY()'),
+                  act('Scene3D::Base3DBehavior::SetZ', 'CarWreck', 'Object3D', '=', 'Cars.Object3D::Z()'),
+                  act('SetAngle', 'CarWreck', '=', 'Cars.Angle()'),
+                  act('Physics3D::Physics3DBehavior::SetLinearVelocityZ', 'CarWreck', 'Physics3D', '=', '450'),
+                  act('Physics3D::Physics3DBehavior::SetAngularVelocityX', 'CarWreck', 'Physics3D', '=', 'RandomFloatInRange(-2, 2)'),
+                  act('Physics3D::Physics3DBehavior::SetAngularVelocityY', 'CarWreck', 'Physics3D', '=', 'RandomFloatInRange(-2, 2)')] +
+                 create_at('Fire', ['Cars.CenterX()', 'Cars.CenterY()', 'Cars.Object3D::CenterZ()']) +
+                 [act('Delete', 'Cars', ''), set_var('CarsWrecked', '1', '+')] +
+                 add_points(750, 'CAR WRECKED')),
+    ]),
+    group('Score', [
+        comment('Points for the tons brought down, multiplied by the chain: every blast, hole or collapse in less than '
+                '2.5 seconds after the previous one makes the chain longer, every 6 of them add 1 to the multiplier.'),
+        ev([], [set_var('Impact', 'max(Impact, Destruction::ImpactIntensity())')]),
+        ev([cond('BuiltinCommonInstructions::CompareNumbers', 'Destruction::CollapsedTons()', '>', '0')],
+           [set_var('Chain', '1', '+'), act('ResetTimer', '', '"Chain"')]),
+        ev([var_is('Chain', '>', '0'), cond('CompareTimer', '', '"Chain"', '>=', '2.5')], [set_var('Chain', '0')]),
+        ev([], [set_var('Multiplier', '1 + min(4, floor(Chain / 6))'), set_var('BestChain', 'max(BestChain, Chain)')]),
+        ev([cond('BuiltinCommonInstructions::CompareNumbers', 'Destruction::TonsDown()', '>', '0')], [
+            set_var('Gained', 'Destruction::TonsDown() * 40 * Multiplier'),
+            set_var('Score', 'Gained', '+'), set_var('PopupPoints', 'Gained', '+'),
+            set_var('PopupTons', 'Destruction::TonsDown()', '+')]),
+        for_each_demolished(),
+        comment('The points of the last 0.7 seconds, in a popup.'),
+        ev([var_is('PopupPoints', '>=', '1'), cond('CompareTimer', '', '"Popup"', '>=', '0.7')], [act('ResetTimer', '', '"Popup"')], [
+            ev([var_is('PopupPoints', op, '2000')], [
+                act('ScorePopups::Show', '', 'Popup', '"HUD"', '"+" + NumberFormatting::FormatNumber(PopupPoints) + "   " + '
+                    'ToString(round(PopupTons * 10) / 10) + " t"', big, '')]) for op, big in (('>=', 'yes'), ('<', 'no'))] + [
+            ev([], [set_var('PopupPoints', '0'), set_var('PopupTons', '0')])]),
+        ev([], [set_var('BuildingsDown', 'Destruction::BuildingsDown()'), set_var('Tons', 'Destruction::Tons()')]),
+        ev([cond('CompareTimer', '', '"Message"', '>=', '2.5')], [act('SetStringVariable', 'Message', '=', '""')]),
+        comment('The camera shakes with the blasts and the collapses (the gamepad vibrates).'),
+        ev([var_is('Impact', '>', '0.05')], [act('CameraShake::ShakeCamera', '', '0.12 + Impact * 0.5', '0', '0.25', '')]),
+        ev([var_is('Impact', '>', '0.3'), GAMEPAD], [act('Gamepads::A_Vibrate_controller', '', '1', '0.1 + Impact * 0.3', '')]),
+        ev([], [set_var('Impact', '0')]),
     ]),
     group('HUD', [
         ev([], [
-            set_text('TimerText', 'Demolition::FormatTime(TimeLeft)'),
-            set_text('ScoreText', 'Demolition::FormatNumber(Score) + " pts"'),
-            set_text('StatsText', '"BUILDINGS  " + ToString(BuildingsDown) + "/" + ToString(Demolition::BuildingsTotal())'
-                     ' + "     CARS  " + ToString(Demolition::CarsWrecked()) + "     TONS  " + ToString(round(Tons))'),
-            set_text('MessageText', 'Demolition::Message()'),
+            set_text('TimerText', 'NumberFormatting::FormatTime(TimeLeft)'),
+            set_text('ScoreText', 'NumberFormatting::FormatNumber(Score) + " pts"'),
+            set_text('StatsText', '"BUILDINGS  " + ToString(BuildingsDown) + "/" + ToString(Destruction::BuildingsCount())'
+                     ' + "     CARS  " + ToString(CarsWrecked) + "     TONS  " + ToString(round(Tons))'),
+            set_text('MessageText', 'Message'),
+            act('ScorePopups::Update', '', ''),
         ]),
-        ev([cond('Demolition::Multiplier', '', '>', '1', '')], [
-            set_text('ChainText', '"x" + ToString(Demolition::Multiplier()) + " CHAIN  (" + ToString(Demolition::Chain()) + ")"'),
+        ev([var_is('Multiplier', '>', '1')], [
+            set_text('ChainText', '"x" + ToString(Multiplier) + " CHAIN  (" + ToString(Chain) + ")"'),
             act('Montre', 'ChainText', '')]),
-        ev([cond('Demolition::Multiplier', '', '<=', '1', '')], [act('Cache', 'ChainText')]),
+        ev([var_is('Multiplier', '<=', '1')], [act('Cache', 'ChainText')]),
         ev([cond('NumberObjectVariable', 'SlotPanel', 'Slot', '=', 'Weapon')], [act('SetAnimationName', 'SlotPanel', '"Active"')]),
         ev([cond('NumberObjectVariable', 'SlotPanel', 'Slot', '!=', 'Weapon')], [act('SetAnimationName', 'SlotPanel', '"Idle"')]),
         ev([cond('DepartScene', '')], [], [
@@ -968,7 +1277,7 @@ events = [
             ev([cond('NumberObjectVariable', 'SlotName', 'Slot', '=', str(k + 1))], [set_text('SlotName', '"%s"' % label)])
             for k, (weapon, label) in enumerate(WEAPONS) if weapon != 'Charge']),
         ev([cond('NumberObjectVariable', 'SlotName', 'Slot', '=', '3')],
-           [set_text('SlotName', '"Charges " + ToString(Demolition::ChargesCount()) + "/5"')]),
+           [set_text('SlotName', '"Charges " + ToString(ChargesCount) + "/%d"' % MAX_CHARGES)]),
     ] + [
         ev([var_is('Weapon', '=', str(k + 1))],
            [act('SetAnimationName', 'FireIcon', '"%s"' % WEAPONS[k][0])] +
@@ -978,29 +1287,41 @@ events = [
     ] + [
         ev([KEYBOARD, PLAYING, cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
            [set_text('HintText', '"CLICK  to aim with the mouse"')]),
-        ev([cond('Demolition::AimDistance', '', '>=', '0', '')],
-           [set_text('AimText', 'ToString(round(Demolition::AimDistance() / 50)) + " m"')]),
-        ev([cond('Demolition::AimDistance', '', '<', '0', '')], [set_text('AimText', '""')]),
+        ev([var_is('AimDistance', '>=', '0')], [set_text('AimText', 'ToString(round(AimDistance / 50)) + " m"')]),
+        ev([var_is('AimDistance', '<', '0')], [set_text('AimText', '""')]),
         comment('Touch controls: the fire button shows the weapon, the detonator shows once a charge is planted.'),
         ev([TOUCH], [act('MettreXY', 'FireIcon', '=', 'FireButton.CenterX() - FireIcon.Width() / 2',
                          '=', 'FireButton.CenterY() - FireIcon.Height() / 2')]),
         ev([or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))], [act('SetAnimationName', 'FireButton', '"Pressed"')]),
         ev([button('FireButton', inverted=True), button('FireButton', 'IsPressedOutside', inverted=True)],
            [act('SetAnimationName', 'FireButton', '"Idle"')]),
-        ev([var_is('Weapon', '=', '3'), cond('Demolition::ChargesCount', '', '>', '0', '')], [act('Montre', 'DetonateButton', '')]),
-        ev([or_(var_is('Weapon', '!=', '3'), cond('Demolition::ChargesCount', '', '=', '0', ''))], [act('Cache', 'DetonateButton')]),
+        ev([var_is('Weapon', '=', '3'), var_is('ChargesCount', '>', '0')], [act('Montre', 'DetonateButton', '')]),
+        ev([or_(var_is('Weapon', '!=', '3'), var_is('ChargesCount', '=', '0'))], [act('Cache', 'DetonateButton')]),
         comment('First person weapon: recoil kick.'),
-        ev([], [act('Scene3D::Base3DBehavior::SetZ', 'ViewRocket', 'Object3D', '=', '-100 + Demolition::Recoil() * 45'),
-                act('Scene3D::Base3DBehavior::SetZ', 'ViewCutter', 'Object3D', '=', '-100 + Demolition::Recoil() * 12'),
-                act('Scene3D::Base3DBehavior::SetZ', 'ViewCharge', 'Object3D', '=', '-100 + Demolition::Recoil() * 20'),
-                act('Scene3D::Base3DBehavior::SetZ', 'ViewCannon', 'Object3D', '=', '-100 + Demolition::Recoil() * 35')]),
-        ev([], [D('ShowPopups', '"Popup"', '"HUD"')]),
+        ev([], [act('Scene3D::Base3DBehavior::SetZ', 'ViewRocket', 'Object3D', '=', '-100 + Recoil * 45'),
+                act('Scene3D::Base3DBehavior::SetZ', 'ViewCutter', 'Object3D', '=', '-100 + Recoil * 12'),
+                act('Scene3D::Base3DBehavior::SetZ', 'ViewCharge', 'Object3D', '=', '-100 + Recoil * 20'),
+                act('Scene3D::Base3DBehavior::SetZ', 'ViewCannon', 'Object3D', '=', '-100 + Recoil * 35')]),
+    ]),
+    group('Performance and quality', [
+        comment('F2 shows the frame rate, the draw calls and the pieces. F3 changes the quality of the destruction '
+                '(falling pieces, debris, their shadows, dust and smoke).'),
+        ev([key_just('F2')], [act('SetBooleanVariable', 'ShowStats', 'Toggle', '')]),
+        ev([cond('BooleanVariable', 'ShowStats', 'True', '')], [
+            act('Montre', 'DebugText', ''),
+            set_text('DebugText', 'PerformanceStats::Summary() + NewLine() + "Pieces  " + '
+                     'ToString(Destruction::StandingPieces()) + " standing, " + ToString(Destruction::MovingPieces()) + '
+                     '" falling" + NewLine() + "Quality  " + Destruction::Quality() + "  (F3)"')]),
+        ev([cond('BooleanVariable', 'ShowStats', 'False', '')], [act('Cache', 'DebugText')]),
+        ev([key_just('F3')], [set_var('QualityLevel', 'mod(QualityLevel + 1, 3)')], [
+            ev([var_is('QualityLevel', '=', str(k))], [X('SetQuality', '"%s"' % q)])
+            for k, q in enumerate(['High', 'Medium', 'Low'])]),
     ]),
     group('End of the round', [
         comment('Behind the results, the camera circles above the city.'),
-        ev([svar_is('State', 'over')], [D('OrbitCamera')]),
+        ev([svar_is('State', 'over')], orbit_camera()),
         ev([svar_is('State', 'over'), ONCE], [
-            D('SetCutterActive', 'no'),
+            act('SetBooleanVariable', 'CutterOn', 'False', ''),
             # No pause during the results: Escape goes back to the title.
             act('PauseMenu::PauseDialog::Close', 'PauseDialog', ''),
             act('Delete', 'PauseDialog', ''),
@@ -1009,7 +1330,11 @@ events = [
             act('ActivateBehavior', 'Player', 'Shooter3DGamepadMapper', 'no'),
             act('ActivateBehavior', 'Player', 'FirstPersonGamepadMapper', 'no'),
             act('MousePointerLock::ExitPointerLock', '', ''),
-            D('SaveBestScore', '"RubbleRush"'),
+            act('LaserBeam3D::Hide', '', '""', ''),
+            act('StopSoundCanal', '', '7'),
+            act('ReadNumberFromStorage', '"RubbleRush"', '"BestScore"', '', 'BestScore'),
+            set_var('BestScore', 'max(BestScore, round(Score))'),
+            act('EcrireFichierExp', '"RubbleRush"', '"BestScore"', 'BestScore'),
             act('ShowLayer', '', '"Overlay"'),
             act('HideLayer', '', '"HUD"'),
             act('HideLayer', '', '"Gun Layer"'),
@@ -1017,11 +1342,11 @@ events = [
             act('HideLayer', '', '"MobileControls"'),
             act('ResetTimer', '', '"Results"'),
             set_text('TitleText', '"TIME\'S UP"'),
-            set_text('BodyText', '"SCORE  " + Demolition::FormatNumber(Score) + "" + NewLine() + "BEST  " + '
-                     'Demolition::FormatNumber(Demolition::BestScore()) + "" + NewLine() + "" + NewLine() + "Buildings demolished  " + '
-                     'ToString(BuildingsDown) + " / " + ToString(Demolition::BuildingsTotal()) + "" + NewLine() + "Tons of rubble  " + '
-                     'ToString(round(Tons)) + "" + NewLine() + "Cars wrecked  " + ToString(Demolition::CarsWrecked()) + '
-                     '"" + NewLine() + "Longest chain  " + ToString(Demolition::BestChain())'),
+            set_text('BodyText', '"SCORE  " + NumberFormatting::FormatNumber(Score) + "" + NewLine() + "BEST  " + '
+                     'NumberFormatting::FormatNumber(BestScore) + "" + NewLine() + "" + NewLine() + "Buildings demolished  " + '
+                     'ToString(BuildingsDown) + " / " + ToString(Destruction::BuildingsCount()) + "" + NewLine() + '
+                     '"Tons of rubble  " + ToString(round(Tons)) + "" + NewLine() + "Cars wrecked  " + ToString(CarsWrecked) + '
+                     '"" + NewLine() + "Longest chain  " + ToString(BestChain)'),
         ]),
         ev([svar_is('State', 'over'), cond('CompareTimer', '', '"Results"', '>=', '1')], [], [
             ev([or_(cond('PanelSpriteButton::PanelSpriteButton::IsClicked', 'PlayAgainButton', ''),
@@ -1037,12 +1362,10 @@ events = [
 title_events = [
     comment('Title screen: the menu on the left, the city seen from above behind it. "Play" starts the round.'),
     ev([cond('DepartScene', '')], [
-        D('Reset'),
-        D('BuildCity', '"CityLayout"'),
-        act('TitleMenu::TitleMenu::SetFooter', 'Menu',
-            '"BEST SCORE  " + Demolition::FormatNumber(Demolition::SavedBestScore("RubbleRush"))', ''),
+        act('ReadNumberFromStorage', '"RubbleRush"', '"BestScore"', '', 'BestScore'),
+        act('TitleMenu::TitleMenu::SetFooter', 'Menu', '"BEST SCORE  " + NumberFormatting::FormatNumber(BestScore)', ''),
     ]),
-    ev([], [D('OrbitCamera')]),
+    ev([], orbit_camera()),
 ] + control_kind_at_start() + [
     ev([KEYBOARD], [set_text('HowToText', '"WASD  move     SPACE  jump" + NewLine() + "MOUSE  aim     CLICK  fire" + '
                                          'NewLine() + "1 2 3 4  /  Q  /  WHEEL  weapons" + NewLine() + "ESC  pause"')]),
@@ -1056,122 +1379,6 @@ title_events = [
         ev([], [scene_change('City')]),
     ]),
 ]
-
-
-# ------------------------------------------------------------------ extension
-ENGINE_DIR = os.path.join(HERE, 'engine2')
-engine_code = '\n'.join(open(os.path.join(ENGINE_DIR, f)).read()
-                        for f in sorted(os.listdir(ENGINE_DIR)) if f.endswith('.js'))
-
-
-def param(name, typ, description, extra=None, optional=False, default=''):
-    p = {'codeOnly': False, 'defaultValue': default, 'description': description, 'longDescription': '', 'name': name,
-         'optional': optional, 'supplementaryInformation': extra or '', 'type': typ}
-    return p
-
-
-def func(name, ftype, full, description, code, params=(), sentence='', expression_type=None, private=False):
-    f = {'description': description, 'fullName': full, 'functionType': ftype, 'name': name,
-         'sentence': sentence or full, 'events': [js(code)], 'parameters': list(params), 'objectGroups': []}
-    if expression_type:
-        f['expressionType'] = {'type': expression_type}
-    if private:
-        f['private'] = True
-    return f
-
-
-W = 'const world = gdjs.__rubbleRush.get(runtimeScene);\n'
-ret = lambda expr: W + 'eventsFunctionContext.returnValue = ' + expr + ';\n'
-
-ext_functions = [
-    func('onFirstSceneLoaded', 'Action', '', '', engine_code),
-    func('Reset', 'Action', 'Reset the demolition', 'Start a new demolition: forget the buildings, score and chains.',
-         'gdjs.__rubbleRush.reset(runtimeScene);\n', sentence='Reset the demolition'),
-    func('BuildCity', 'Action', 'Build the city', 'Generate the buildings described in a scene structure variable: '
-         '"buildings" (name, x, y, w and d in meters, floors, style, signs) and "ground" ([x0, y0, x1, y1, z] areas).',
-         W + 'const variable = runtimeScene.getVariables().get(eventsFunctionContext.getArgument("LayoutVariable"));\n'
-         'const specs = JSON.parse(gdjs.evtTools.network.variableStructureToJSON(variable));\n'
-         'world.buildCity(specs);\n',
-         [param('LayoutVariable', 'string', 'Name of the scene variable with the layout')],
-         sentence='Build the city from the layout in scene variable _PARAM1_'),
-    func('MakeDestructible', 'Action', 'Make objects destructible',
-         'Replace the instances of a 3D box object by destructible pieces of a material (brickWall, stoneWall, '
-         'concreteWall, concreteCol, paintWall, wood, metalFurn...). They can be cut, blasted and collapse.',
-         W + 'world.makeDestructible(eventsFunctionContext.getArgument("ObjectName"), eventsFunctionContext.getArgument("Material"));\n',
-         [param('ObjectName', 'string', 'Name of the 3D box object'), param('Material', 'string', 'Material')],
-         sentence='Make _PARAM1_ destructible as _PARAM2_'),
-    func('RegisterCars', 'Action', 'Register cars', 'Make the instances of these objects explode under blasts.',
-         W + 'world.registerCars(eventsFunctionContext.getArgument("ObjectNames").split(",").map(s => s.trim()));\n',
-         [param('ObjectNames', 'string', 'Object names, separated by commas')], sentence='Register the cars _PARAM1_'),
-    func('Update', 'Action', 'Update the demolition', 'Move rockets, apply the cutter, collapse buildings. Run it every frame.',
-         W + 'world.update(runtimeScene.getElapsedTime() / 1000);\n', sentence='Update the demolition'),
-    func('OrbitCamera', 'Action', 'Orbit the camera', 'Circle the camera slowly above the city. Run it every frame.',
-         W + 'world.orbitCamera(runtimeScene.getElapsedTime() / 1000);\n', sentence='Orbit the camera above the city'),
-    func('FireRocket', 'Action', 'Fire a rocket', 'Fire a rocket from the camera toward the crosshair.',
-         W + 'world.fireRocket();\n', sentence='Fire a rocket'),
-    func('FireCannon', 'Action', 'Fire the cannon', 'Fire a cannon shot toward the crosshair: it punches a round hole through what it hits.',
-         W + 'world.fireCannon();\n', sentence='Fire the cannon'),
-    func('SetCutterActive', 'Action', 'Cutter beam', 'Turn the cutter beam on or off.',
-         W + 'world.setCutter(eventsFunctionContext.getArgument("Active"));\n',
-         [param('Active', 'yesorno', 'Beam on')], sentence='Cutter beam on: _PARAM1_'),
-    func('PlaceCharge', 'Action', 'Plant a charge', 'Plant a demolition charge where the crosshair points.',
-         W + 'world.placeCharge();\n', sentence='Plant a charge'),
-    func('DetonateCharges', 'Action', 'Detonate charges', 'Detonate every planted charge, one after the other.',
-         W + 'world.detonateCharges();\n', sentence='Detonate the charges'),
-    func('ShowPopups', 'Action', 'Show score popups', 'Show the score popups with a text object, on a layer.',
-         W + 'world.updatePopups(eventsFunctionContext.getArgument("TextObjectName"), eventsFunctionContext.getArgument("Layer"), '
-         'runtimeScene.getElapsedTime() / 1000);\n',
-         [param('TextObjectName', 'string', 'Text object name'), param('Layer', 'string', 'Layer')],
-         sentence='Show score popups with _PARAM1_ on layer _PARAM2_'),
-    func('SaveBestScore', 'Action', 'Save the best score', 'Save the score if it is the best one.',
-         W + 'world.saveBestScore(eventsFunctionContext.getArgument("Key"));\n',
-         [param('Key', 'string', 'Storage key')], sentence='Save the best score in _PARAM1_'),
-]
-for name, desc, expr in [
-    ('Score', 'Score of the demolition', 'world.score'),
-    ('Multiplier', 'Current chain multiplier', 'world.getMultiplier()'),
-    ('Chain', 'Number of hits of the current chain', 'world.chain'),
-    ('BestChain', 'Longest chain', 'world.bestChain'),
-    ('Tons', 'Tons of building brought down', 'world.getTons()'),
-    ('PiecesDetached', 'Number of pieces broken off the buildings', 'world.piecesDetached'),
-    ('StandingPieces', 'Number of pieces still standing', 'world.getStandingPieces()'),
-    ('MovingPieces', 'Number of falling pieces', 'world.getMovingPieces()'),
-    ('BuildingsDown', 'Number of demolished buildings', 'world.buildingsDown'),
-    ('BuildingsTotal', 'Number of buildings', 'world.buildings.length'),
-    ('CarsWrecked', 'Number of wrecked cars', 'world.carsWrecked'),
-    ('ChargesCount', 'Number of planted charges', 'world.getChargesCount()'),
-    ('AimDistance', 'Distance to what the crosshair points at (-1 if nothing)', 'world.aim ? world.aim.t : -1'),
-    ('TakeShake', 'Camera shake requested since the last call (0 to 1)', 'world.takeShake()'),
-    ('Recoil', 'Recoil of the weapon (0 to 1)', 'world.recoil'),
-    ('BestScore', 'Best score saved', 'world.bestScore || 0'),
-]:
-    ext_functions.append(func(name, 'ExpressionAndCondition', desc, desc + '.', ret(expr), sentence='the ' + desc.lower(),
-                              expression_type='expression'))
-ext_functions.append(func('SavedBestScore', 'Expression', 'Saved best score', 'Best score saved with a storage key.',
-                          ret('world.loadBestScore(eventsFunctionContext.getArgument("Key"))'),
-                          [param('Key', 'string', 'Storage key')], expression_type='expression'))
-for name, desc, expr, params in [
-    ('Message', 'Big message of the last event', 'world.lastMessage', []),
-    ('FormatTime', 'Time as m:ss', '(() => { const s = Math.max(0, Math.ceil(eventsFunctionContext.getArgument("Seconds"))); '
-     'return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); })()', [param('Seconds', 'expression', 'Seconds')]),
-    ('FormatNumber', 'Number with thousands separators', 'Math.round(eventsFunctionContext.getArgument("Value")).toLocaleString("en-US")',
-     [param('Value', 'expression', 'Value')]),
-]:
-    ext_functions.append(func(name, 'StringExpression', desc, desc + '.', ret(expr), params, expression_type='string'))
-
-extension = {
-    'author': '', 'category': 'Game mechanic', 'extensionNamespace': '', 'fullName': 'Demolition',
-    'gdevelopVersion': '>=5.5.222', 'helpPath': '', 'iconUrl': '', 'name': 'Demolition', 'previewIconUrl': '',
-    'shortDescription': 'Destructible buildings with fine fracture, structural collapse, rockets, a cutter and charges.',
-    'description': 'Buildings are generated from a layout as thousands of pieces (walls, piers, slabs, window frames, '
-                   'glass, furniture), drawn with a few instanced meshes and simulated with Jolt (Physics3D). Blasts '
-                   'carve holes in the pieces they hit, the cutter cuts thin slits, and pieces that lose their support '
-                   'fall as whole sections that break on impact. Overloaded supports crush, so buildings collapse '
-                   'progressively. Any 3D box object can also be made destructible.',
-    'version': '2.0.0', 'tags': ['demolition', 'destruction', '3d', 'physics'], 'authorIds': [], 'dependencies': [],
-    'globalVariables': [], 'sceneVariables': [], 'eventsFunctions': ext_functions, 'eventsBasedBehaviors': [],
-    'eventsBasedObjects': [],
-}
 
 # ------------------------------------------------------------------ assemble
 keep_ext = ['PhysicsCharacter3DKeyMapper', 'MousePointerLock', 'ParticleEmitter3D', 'CameraShake', 'Crosshair']
@@ -1192,8 +1399,14 @@ for e in store_ext:
     for o in e.get('eventsBasedObjects', []):
         variants = ui_variants.get(e['name'] + '::' + o['name'], {})
         o['variants'] = o.get('variants', []) + [variants[n] for n in sorted(variants)]
+# The destruction, the buildings and the helpers of the game (extensions.py), with the area placeholder of the
+# Building object as in the 3D terrain extension.
+area_placeholder = next(o for o in load_extension('Terrain3D')['eventsBasedObjects'][0]['objects']
+                        if o['name'] == 'AreaPlaceholder')
+game_ext = ([extensions.destruction_extension(), extensions.buildings_extension(copy.deepcopy(area_placeholder))] +
+            extensions.helper_extensions())
 project['eventsFunctionsExtensions'] = ([e for e in base['eventsFunctionsExtensions'] if e['name'] in keep_ext] +
-                                       store_ext + [extension])
+                                       store_ext + game_ext)
 project['resources'] = {'resources': resources, 'resourceFolders': []}
 project['properties']['name'] = 'Rubble Rush'
 project['properties']['description'] = 'Tear a city block down in three minutes with rockets, a cutter and demolition charges.'
@@ -1225,25 +1438,24 @@ def var(name, typ, value):
     return {'name': name, 'type': typ, 'value': value, 'persistentUuid': uid()}
 
 
-def to_variable(name, value):
-    if isinstance(value, dict):
-        return {'name': name, 'type': 'structure', 'children': [to_variable(k, v) for k, v in value.items()]}
-    if isinstance(value, list):
-        return {'name': name, 'type': 'array', 'children': [to_variable('', v) for v in value]}
-    if isinstance(value, str):
-        return {'name': name, 'type': 'string', 'value': value}
-    if isinstance(value, bool):
-        return {'name': name, 'type': 'boolean', 'value': value}
-    return {'name': name, 'type': 'number', 'value': value}
-
-
 scene['variables'] = [var('State', 'string', 'playing'), var('Weapon', 'number', 1), var('RoundDuration', 'number', 180),
                       var('TimeLeft', 'number', 180), var('Shake', 'number', 0), var('Score', 'number', 0),
                       var('BuildingsDown', 'number', 0), var('Tons', 'number', 0),
                       var('ShownControlKind', 'string', ''), var('WasLocked', 'boolean', False),
                       var('TapShot', 'boolean', False), var('TapTouchId', 'number', 0), var('TapStartX', 'number', 0),
-                      var('TapStartY', 'number', 0), to_variable('CityLayout', city_layout)]
-scene['variables'][-1]['persistentUuid'] = uid()
+                      var('TapStartY', 'number', 0)]
+# Score and chain.
+scene['variables'] += [var(n, 'number', 1 if n == 'Multiplier' else 0) for n in
+                       ['Chain', 'Multiplier', 'BestChain', 'Gained', 'PopupPoints', 'PopupTons', 'CarsWrecked', 'BestScore']]
+scene['variables'] += [var('Message', 'string', '')]
+# Aim, weapons and effects.
+scene['variables'] += [var(n, 'number', -1 if n == 'AimDistance' else 0) for n in
+                       ['EyeX', 'EyeY', 'EyeZ', 'Yaw', 'Pitch', 'AimX', 'AimY', 'AimZ', 'RightX', 'RightY', 'AimDistance',
+                        'TargetX', 'TargetY', 'TargetZ', 'StartX', 'StartY', 'StartZ', 'DirectionX', 'DirectionY',
+                        'DirectionZ', 'Length', 'Step', 'BeamEndX', 'BeamEndY', 'BeamEndZ', 'ChargesCount', 'Fuse',
+                        'Impact', 'Recoil', 'OrbitTime', 'OrbitAngle', 'QualityLevel']]
+scene['variables'] += [var(n, 'boolean', False) for n in
+                       ['FireRocket', 'RocketAimed', 'FireCannon', 'CutterOn', 'CutterSound', 'PlantCharge', 'Detonate', 'ShowStats']]
 
 # Layers: 3D world, first person weapon, crosshair, HUD, overlay.
 layers = copy.deepcopy(base['layouts'][0]['layers'])
@@ -1341,8 +1553,8 @@ title_scene = copy.deepcopy(scene)
 title_scene.update({'name': 'Title', 'mangledName': 'Title', 'objects': objects, 'instances': instances,
                     'events': title_events, 'objectsGroups': [],
                     'objectsFolderStructure': folder_structure(folder), 'layers': [world_layer, ui_layer('UI')],
-                    'variables': [to_variable('CityLayout', city_layout)]})
-title_scene['variables'][0]['persistentUuid'] = uid()
+                    'variables': [var('BestScore', 'number', 0), var('OrbitTime', 'number', 0),
+                                  var('OrbitAngle', 'number', 0)]})
 objects, folder, instances = city_objects, city_folder, city_instances
 project['layouts'] = [title_scene, scene]
 project['externalLayouts'] = []

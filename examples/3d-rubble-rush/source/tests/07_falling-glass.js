@@ -4,7 +4,7 @@ harness.setRandomSeed(11);
 await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(50);
-const world = harness.getCurrentRuntimeScene().__rubbleWorld;
+const world = harness.getCurrentRuntimeScene().__destructionWorld;
 const problems = [];
 const check = (label) => {
   for (const group of world.groups) {

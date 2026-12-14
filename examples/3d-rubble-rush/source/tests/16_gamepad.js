@@ -28,10 +28,10 @@ await harness.stepFrames(30);
 harness.assert(harness.getSceneName() === 'City', 'A on the title screen starts the round (scene: ' + harness.getSceneName() + ')');
 harness.assert(harness.getGlobalVariable('ControlKind').value === 'Gamepad', 'a gamepad button chooses the gamepad controls');
 const scene = harness.getCurrentRuntimeScene();
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 harness.assert(!scene.getLayer('MobileControls').isVisible(), 'the touch controls are hidden');
 harness.assert(scene.getObjects('KeyBadge').every((o) => o.isHidden()), 'the keyboard badges are hidden');
-harness.assert(world.rockets.length === 0, 'pressing A to play does not fire');
+harness.assert(harness.getObjects("Rocket").length === 0, 'pressing A to play does not fire');
 
 // The left stick walks forward, and the camera follows the player.
 const player = scene.getObjects('Player')[0];
@@ -54,33 +54,33 @@ setStick(2, 0, 0);
 await harness.stepFrames(10);
 const turned = Math.abs(gdjs.evtTools.common.angleDifference(player.getAngle(), angle));
 harness.assert(turned > 20, 'the right stick turns the camera (' + turned.toFixed(1) + ' degrees)');
-harness.assert(world.rockets.length === 0, 'moving and aiming do not fire');
+harness.assert(harness.getObjects("Rocket").length === 0, 'moving and aiming do not fire');
 
 // RT fires a rocket.
 await press('RT');
-harness.assert(world.rockets.length === 1, 'RT fires a rocket (' + world.rockets.length + ')');
+harness.assert(harness.getObjects("Rocket").length === 1, 'RT fires a rocket (' + harness.getObjects("Rocket").length + ')');
 await harness.takeScreenshot('a rocket fired with the gamepad');
 
 // RB: the cutter, cutting while RT is held.
 await press('RB');
 harness.assert(harness.getSceneVariable('Weapon').value === 2, 'RB chooses the next weapon, the cutter');
 setButton('RT', true); await harness.stepFrames(10);
-harness.assert(world.cutterActive, 'holding RT cuts');
+harness.assert(harness.getSceneVariable("CutterOn").value, 'holding RT cuts');
 setButton('RT', false); await harness.stepFrames(3);
-harness.assert(!world.cutterActive, 'releasing RT stops the cutter');
+harness.assert(!harness.getSceneVariable("CutterOn").value, 'releasing RT stops the cutter');
 
 // RB again: the charges. RT plants one (where a wall is in reach), LT detonates them.
-const calls = [];
-for (const method of ['placeCharge', 'detonateCharges']) {
-  const original = world[method].bind(world);
-  world[method] = (...args) => { calls.push(method); return original(...args); };
-}
 await press('RB');
 harness.assert(harness.getSceneVariable('Weapon').value === 3, 'RB chooses the charges');
 await press('RT');
-harness.assert(calls.filter((c) => c === 'placeCharge').length === 1, 'RT plants a charge (' + calls.join(', ') + ')');
-await press('LT');
-harness.assert(calls.includes('detonateCharges'), 'LT detonates the charges (' + calls.join(', ') + ')');
+const planted = harness.getObjects('Charge').length;
+const message = harness.getSceneVariable('Message').value;
+harness.assert(planted === 1 || /TOO FAR/.test(message), 'RT plants a charge, or says the wall is out of reach (' + planted + ' planted, "' + message + '")');
+if (planted) {
+  await press('LT');
+  await harness.stepFrames(20);
+  harness.assert(harness.getObjects('Charge').length === 0, 'LT detonates the charges');
+}
 
 // LB goes back: the cutter, then the rocket; and from the rocket to the cannon.
 await press('LB');
@@ -92,9 +92,9 @@ harness.assert(harness.getSceneVariable('Weapon').value === 4, 'LB goes round fr
 const dialog = scene.getObjects('PauseDialog')[0];
 await press('Start');
 harness.assert(!dialog.isHidden() && scene.getTimeManager().getTimeScale() === 0, 'Start pauses the round');
-const rocketsBefore = world.rockets.length;
+const rocketsBefore = harness.getObjects("Rocket").length;
 await press('RT');
-harness.assert(world.rockets.length === rocketsBefore, 'RT does not fire while paused');
+harness.assert(harness.getObjects("Rocket").length === rocketsBefore, 'RT does not fire while paused');
 await harness.takeScreenshot('paused with the gamepad');
 await press('Start');
 harness.assert(dialog.isHidden() && scene.getTimeManager().getTimeScale() === 1, 'Start again resumes the round');

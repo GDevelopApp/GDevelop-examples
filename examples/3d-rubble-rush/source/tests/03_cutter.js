@@ -4,7 +4,7 @@ harness.setRandomSeed(3);
 await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(50);
-const world = harness.getCurrentRuntimeScene().__rubbleWorld;
+const world = harness.getCurrentRuntimeScene().__destructionWorld;
 const mill = world.buildings.find((b) => b.name === 'Old Mill');
 const player = harness.getObjects('Player')[0];
 // The Old Mill's east wall is at x = -1161.
@@ -21,7 +21,7 @@ for (let k = 0; k <= 30; k++) {
   await harness.stepFrames(3);
 }
 const hot = Array.from(mill.pieces).filter((p) => p.heat > 0.2).length;
-harness.assert(world.cutterActive, 'the beam is on while the button is held');
+harness.assert(harness.getSceneVariable("CutterOn").value, 'the beam is on while the button is held');
 harness.assert(hot > 0, 'the cut faces glow (' + hot + ' hot pieces)');
 await harness.takeScreenshot('cutting');
 const removed = mill.massInit - mill.standing;
@@ -33,5 +33,5 @@ for (let k = 0; k <= 30; k++) {
 }
 harness.setMouseButtonPressed(false);
 await harness.stepFrames(2);
-harness.assert(!world.cutterActive, 'the beam stops when the button is released');
-harness.assert(world.score > 0, 'cutting scores (' + Math.round(world.score) + ')');
+harness.assert(!harness.getSceneVariable("CutterOn").value, 'the beam stops when the button is released');
+harness.assert(harness.getSceneVariable("Score").value > 0, 'cutting scores (' + Math.round(harness.getSceneVariable("Score").value) + ')');

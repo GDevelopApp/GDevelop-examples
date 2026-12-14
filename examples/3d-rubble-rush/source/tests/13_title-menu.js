@@ -4,7 +4,7 @@ await harness.stepFrames(30);
 const scene = harness.getCurrentRuntimeScene();
 const menu = scene.getObjects('Menu')[0];
 harness.assert(menu && !menu.isHidden(), 'the title menu is shown');
-harness.assert(scene.__rubbleWorld.piecesTotal > 10000, 'the city is built behind the menu (' + scene.__rubbleWorld.piecesTotal + ' pieces)');
+harness.assert(scene.__destructionWorld.piecesTotal > 10000, 'the city is built behind the menu (' + scene.__destructionWorld.piecesTotal + ' pieces)');
 const camera = harness.getCameraState('');
 await harness.stepFrames(30);
 const cameraLater = harness.getCameraState('');

@@ -15,6 +15,6 @@ harness.setKeyPressed('w', true); await harness.stepFrames(40); harness.setKeyPr
 const moved = harness.getObjects('Player')[0];
 const distance = Math.hypot(moved.x - player.x, moved.y - player.y);
 harness.assert(distance > 100, 'W walks forward (' + Math.round(distance) + ' px)');
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 harness.assert(world.piecesTotal > 10000, 'the city is built (' + world.piecesTotal + ' pieces)');
 harness.assert(world.getTons() < 1, 'nothing falls before the first shot (' + world.getTons().toFixed(2) + ' t)');

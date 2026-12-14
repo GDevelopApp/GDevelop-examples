@@ -5,13 +5,27 @@ harness.setRandomSeed(2);
 await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(30);
-const world = harness.getCurrentRuntimeScene().__rubbleWorld;
-harness.assert(world.backdrop.length >= 30 && world.backdropPieces > 8000,
-  'the skyline is built (' + world.backdrop.length + ' buildings, ' + world.backdropPieces + ' pieces)');
-harness.assert(world.poolBackdrop.count + world.poolBackdropGlass.count >= world.backdropPieces,
-  'the skyline is drawn by its own meshes');
+const world = harness.getCurrentRuntimeScene().__destructionWorld;
+const skylineObjects = ['SkylineApartments', 'SkylineShops', 'SkylineHotel', 'SkylineOfficeBlock', 'SkylineWarehouse',
+  'SkylineGlassTower'];
+const skylineCount = skylineObjects.reduce((count, name) => count + harness.getObjects(name).length, 0);
+harness.assert(skylineCount >= 30 && world.backdropPieces > 8000,
+  'the skyline is built (' + skylineCount + ' buildings, ' + world.backdropPieces + ' pieces)');
+// The pieces that never break (the skyline and the sidewalks) are drawn by meshes per cell of the scene, which
+// are skipped when they are out of view.
+const chunkPools = new Set();
+let drawn = 0;
+for (const chunk of world.backdropChunks.values()) {
+  for (const pool of [chunk.solid, chunk.glass]) {
+    chunkPools.add(pool);
+    drawn += pool.count;
+    harness.assert(pool.culled, 'the meshes of a cell are culled');
+  }
+}
+harness.assert(world.backdropChunks.size >= 8 && drawn >= world.backdropPieces,
+  'the skyline is drawn by the meshes of ' + world.backdropChunks.size + ' cells (' + drawn + ' pieces)');
 let inHash = 0;
-for (const list of world.hash.map.values()) for (const p of list) if (!p.b && p.pool === world.poolBackdrop) inHash++;
+for (const list of world.hash.map.values()) for (const p of list) if (chunkPools.has(p.pool)) inHash++;
 harness.assert(inHash === 0, 'the skyline is not in the spatial hash (' + inHash + ')');
 // From the north edge of the play area, aim at the row of buildings across the street.
 const player = harness.getObjects('Player')[0];

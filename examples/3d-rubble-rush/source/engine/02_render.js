@@ -137,7 +137,7 @@ const createRenderResources = (scene) => {
       } else {
         const fill = name === 'flat' || name.endsWith('_n') ? [128, 128, 255, 255] : [200, 200, 200, 255];
         for (let k = i * SIZE * SIZE * 4; k < (i + 1) * SIZE * SIZE * 4; k += 4) data.set(fill, k);
-        if (name !== 'flat') console.warn('Rubble Rush: missing texture mat/' + name);
+        if (name !== 'flat') console.warn('Destruction: missing texture mat/' + name);
       }
     });
     const texture = new THREE.DataArrayTexture(data, SIZE, SIZE, names.length);
@@ -156,10 +156,11 @@ const createRenderResources = (scene) => {
   const normals = makeArray(NORMALS, false);
 
   // Material table: a row per material, 3 texels per look (4 looks).
-  const rows = MATERIAL_LIST.length;
+  const baseMaterials = MATERIAL_LIST.filter((m) => m.row === m.id);
+  const rows = baseMaterials.length;
   const table = new Float32Array(12 * rows * 4);
   const color = new THREE.Color();
-  MATERIAL_LIST.forEach((m, row) => {
+  baseMaterials.forEach((m, row) => {
     m.looks.forEach((lookName, sel) => {
       const look = LOOKS[lookName];
       const o = (row * 12 + sel * 3) * 4;
@@ -202,7 +203,7 @@ const createRenderResources = (scene) => {
       .replace('#include <emissivemap_fragment>', FRAG_EMISSIVE)
       .replace('#include <opaque_fragment>', FRAG_OUTPUT);
   };
-  pieceMaterial.customProgramCacheKey = () => 'rubbleRushPieces3';
+  pieceMaterial.customProgramCacheKey = () => 'destructionPieces1';
 
   const glassMaterial = new THREE.MeshStandardMaterial({
     color: 0x6f8a9c, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.42,
@@ -211,7 +212,7 @@ const createRenderResources = (scene) => {
   glassMaterial.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', FRAG_OUTPUT);
   };
-  glassMaterial.customProgramCacheKey = () => 'rubbleRushGlass';
+  glassMaterial.customProgramCacheKey = () => 'destructionGlass1';
 
   // A box with the index of its face on each vertex.
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -344,7 +345,7 @@ class InstancePool {
     const uvo = mesh.geometry.attributes.aUvo.array;
     uvo[slot * 4] = item.u[0]; uvo[slot * 4 + 1] = item.u[1]; uvo[slot * 4 + 2] = item.u[2]; uvo[slot * 4 + 3] = item.heat;
     const mat = mesh.geometry.attributes.aMat.array;
-    mat[slot * 2] = item.mat; mat[slot * 2 + 1] = item.faces;
+    mat[slot * 2] = MATERIAL_LIST[item.mat].row; mat[slot * 2 + 1] = item.faces;
     const colors = mesh.instanceColor.array;
     const col = item.col;
     colors[slot * 3] = col ? col[0] : 1; colors[slot * 3 + 1] = col ? col[1] : 1; colors[slot * 3 + 2] = col ? col[2] : 1;
@@ -372,6 +373,11 @@ class InstancePool {
     }
     this.dirtyMin = Infinity;
     this.dirtyMax = -1;
+    if (this.culled) {
+      // A mesh of pieces that do not move: skipped when its bounds are out of view.
+      this.mesh.computeBoundingSphere();
+      this.mesh.frustumCulled = true;
+    }
   }
 
   dispose() {

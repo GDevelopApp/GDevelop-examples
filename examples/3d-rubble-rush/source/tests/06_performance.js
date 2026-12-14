@@ -4,7 +4,7 @@ harness.setRandomSeed(7);
 await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(50);
-const world = harness.getCurrentRuntimeScene().__rubbleWorld;
+const world = harness.getCurrentRuntimeScene().__destructionWorld;
 const renderInfo = harness.getCurrentRuntimeScene().getGame().getRenderer().getThreeRenderer().info.render;
 await harness.takeScreenshot('before');
 // The screenshot drew the frame: read what it cost the renderer.

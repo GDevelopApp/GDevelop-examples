@@ -5,7 +5,7 @@ harness.setRandomSeed(5);
 harness.setGameResolutionSize(1560, 720);
 await harness.stepFrames(50);
 const scene = harness.getCurrentRuntimeScene();
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 const center = (name, layer) => {
   const o = scene.getObjects(name)[0];
   return { x: o.getCenterXInScene(), y: o.getCenterYInScene(), o };
@@ -15,7 +15,7 @@ harness.touchStart(1, 1100, 300, 'MobileControls'); await harness.stepFrames(2);
 harness.touchEnd(1); await harness.stepFrames(2);
 harness.assert(harness.getGlobalVariable('ControlKind').value === 'Touch', 'a finger chooses the touch controls');
 harness.assert(scene.getLayer('MobileControls').isVisible(), 'the touch controls are shown');
-harness.assert(world.rockets.length === 1, 'a quick tap fires a rocket (' + world.rockets.length + ')');
+harness.assert(harness.getObjects("Rocket").length === 1, 'a quick tap fires a rocket (' + harness.getObjects("Rocket").length + ')');
 await harness.stepFrames(30);
 // Layout: the fire and pause buttons follow the right edge, the weapons stay at the center.
 const fire = center('FireButton');
@@ -42,7 +42,7 @@ harness.assert(walked > 100, 'the joystick walks (' + Math.round(walked) + ' px)
 harness.assert(scene.getObjects('MovementJoystick')[0].isHidden(), 'the joystick hides when the thumb leaves');
 // The right thumb aims: a drag turns the camera, without firing.
 const angle = player.getAngle();
-const rocketsBefore = world.rockets.length;
+const rocketsBefore = harness.getObjects("Rocket").length;
 harness.touchStart(3, 1100, 300, 'MobileControls'); await harness.stepFrames(1);
 for (let k = 1; k <= 10; k++) {
   harness.touchMove(3, 1100 + k * 15, 300, 'MobileControls'); await harness.stepFrames(1);
@@ -50,16 +50,15 @@ for (let k = 1; k <= 10; k++) {
 harness.touchEnd(3); await harness.stepFrames(2);
 const turned = Math.abs(gdjs.evtTools.common.angleDifference(player.getAngle(), angle));
 harness.assert(turned > 5, 'a drag turns the camera (' + turned.toFixed(1) + ' degrees)');
-harness.assert(world.rockets.length === rocketsBefore, 'a drag does not fire');
+harness.assert(harness.getObjects("Rocket").length === rocketsBefore, 'a drag does not fire');
 // A tap on a weapon of the bar chooses it, and neither fires nor moves (each slot, on both halves of the screen).
+// What a shot does: a rocket, a charge, a cannon shot or the cutter beam.
 const shots = [];
-for (const method of ['fireRocket', 'fireCannon', 'placeCharge', 'setCutter']) {
+for (const method of ['punchAlongRay', 'cutAlongRay']) {
   const original = world[method].bind(world);
-  world[method] = (...args) => {
-    if (method !== 'setCutter' || args[0]) shots.push(method);
-    return original(...args);
-  };
+  world[method] = (...args) => { shots.push(method); return original(...args); };
 }
+const objectsBefore = harness.getObjects('Rocket').length + harness.getObjects('Charge').length;
 for (const slot of [4, 3, 1, 2]) {
   const panel = slots.find((s) => s.getVariables().get('Slot').getAsNumber() === slot);
   harness.touchStart(4, panel.getCenterXInScene(), panel.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);
@@ -67,7 +66,9 @@ for (const slot of [4, 3, 1, 2]) {
   harness.touchEnd(4); await harness.stepFrames(3);
   harness.assert(harness.getSceneVariable('Weapon').value === slot, 'a tap on the weapon ' + slot + ' chooses it');
 }
-harness.assert(shots.length === 0, 'the taps on the weapons do not fire (' + shots.join(', ') + ')');
+const objectsAfter = harness.getObjects('Rocket').length + harness.getObjects('Charge').length;
+harness.assert(shots.length === 0 && objectsAfter === objectsBefore,
+  'the taps on the weapons do not fire (' + shots.join(', ') + ', ' + (objectsAfter - objectsBefore) + ' rockets or charges)');
 await harness.stepFrames(30);
 const cutterSlot = slots.find((s) => s.getVariables().get('Slot').getAsNumber() === 2);
 harness.touchStart(4, cutterSlot.getCenterXInScene(), cutterSlot.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);
@@ -76,6 +77,6 @@ harness.assert(harness.getSceneVariable('Weapon').value === 2, 'a tap on the cut
 harness.assert(scene.getObjects('FireIcon')[0].getAnimationName() === 'Cutter', 'the fire button shows the cutter');
 // Holding the fire button keeps the cutter on.
 harness.touchStart(5, fire.x, fire.y, 'MobileControls'); await harness.stepFrames(10);
-harness.assert(world.cutterActive, 'the cutter cuts while the fire button is held');
+harness.assert(harness.getSceneVariable("CutterOn").value, 'the cutter cuts while the fire button is held');
 harness.touchEnd(5); await harness.stepFrames(2);
-harness.assert(!world.cutterActive, 'the cutter stops when the button is released');
+harness.assert(!harness.getSceneVariable("CutterOn").value, 'the cutter stops when the button is released');

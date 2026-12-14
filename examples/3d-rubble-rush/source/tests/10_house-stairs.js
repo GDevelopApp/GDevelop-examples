@@ -6,7 +6,7 @@ harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(30);
 const scene = harness.getCurrentRuntimeScene();
 const player = scene.getObjects('Player')[0];
-const world = scene.__rubbleWorld;
+const world = scene.__destructionWorld;
 const house = world.buildings.find((b) => b.name === 'Family House');
 // Building meters to scene units (the house's corner is at 1500, 760).
 const at = (x, y) => ({ x: 1500 + x * 44, y: 760 + y * 44 });

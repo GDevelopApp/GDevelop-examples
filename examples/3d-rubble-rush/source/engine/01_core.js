@@ -1,4 +1,4 @@
-// Rubble Rush - destruction engine (v2).
+// Destruction engine (the "Destruction" extension).
 //
 // Buildings are made of "pieces": boxes with a composite material (a brick wall
 // has a brick face outside, plaster inside and broken masonry where it is cut).
@@ -11,7 +11,7 @@
 // - Structure: a support graph from the ground (Dijkstra with cantilever
 //   costs) finds what still stands; loads are carried down this graph and
 //   supports carrying much more than at the start crush (progressive collapse).
-if (gdjs.__rubbleRush) return;
+if (gdjs.__destruction) return;
 
 const THREE = globalThis.THREE;
 /** Scene units per meter: the player is 80 units (1.8 m) tall. */
@@ -86,8 +86,9 @@ for (let k = 0; k < 8; k++) LOOKS['sign' + k] = { tex: 'signs', size: [4.8, 0.6]
 const MATERIAL_LIST = [];
 const MAT = {};
 const defMat = (name, looks, props) => {
-  const m = Object.assign({ name, id: MATERIAL_LIST.length, looks, res: 1, cant: 2, hang: 1, dens: 2, chunk: 0.4,
-    kind: 'wall', collide: true }, props);
+  // row: the row of the material table of the shader (a derived material is drawn like its base).
+  const m = Object.assign({ name, id: MATERIAL_LIST.length, row: MATERIAL_LIST.length, looks, res: 1, cant: 2, hang: 1,
+    dens: 2, chunk: 0.4, kind: 'wall', collide: true }, props);
   // Only masonry, concrete and stone can carry masonry, concrete and stone (not a window frame or a shelf).
   m.carries = m.kind === 'wall' || m.kind === 'struct' || m.kind === 'trim';
   MATERIAL_LIST.push(m);
@@ -143,6 +144,26 @@ defMat('clock', ['stoneCore', 'clock', 'stone', 'stone'], { res: 0.8, cant: 1.6,
 defMat('signHotel', ['metalDark', 'signHotel', 'metalDark', 'metalDark'], { res: 0.5, cant: 1.6, hang: 1.6, dens: 0.6, chunk: 0.4, kind: 'sign', collide: false });
 for (let k = 0; k < 8; k++)
   defMat('sign' + k, ['metalDark', 'sign' + k, 'metalDark', 'metalDark'], { res: 0.5, cant: 1.6, hang: 1.6, dens: 0.6, chunk: 0.4, kind: 'sign', collide: false });
+
+/**
+ * A material drawn like another one, with other physical properties (from the properties of a Destructible
+ * behavior): strength (res), density (dens, t/m3), size of the fragments (chunk, m), how far it holds sideways
+ * (cant, m) and hanging (hang, m). Values of 0 or less keep the ones of the base material.
+ * @returns {number} The id of the material (the same for the same base and values).
+ */
+const deriveMaterial = (baseName, overrides) => {
+  const base = MATERIAL_LIST[MAT[baseName] === undefined ? MAT.concreteWall : MAT[baseName]];
+  const props = {};
+  for (const key of ['res', 'dens', 'chunk', 'cant', 'hang']) if (overrides[key] > 0) props[key] = overrides[key];
+  if (!Object.keys(props).length) return base.id;
+  const name = base.name + JSON.stringify(props);
+  if (MAT[name] === undefined) {
+    const m = Object.assign({}, base, props, { name, id: MATERIAL_LIST.length });
+    MATERIAL_LIST.push(m);
+    MAT[name] = m.id;
+  }
+  return MAT[name];
+};
 
 /** Face codes: 2 bits per face, in the order of THREE.BoxGeometry (+X, -X, +Y, -Y, +Z, -Z). */
 const ALL_SKIN = 0x555;
@@ -318,6 +339,17 @@ class Piece {
     return Math.sqrt(d2);
   }
 }
+
+const hashString = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+const linear = (hex) => {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+};
 
 /** Seeded random numbers, to generate the same buildings each time. */
 const seeded = (seed) => {

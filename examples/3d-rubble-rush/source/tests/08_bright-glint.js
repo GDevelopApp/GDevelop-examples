@@ -5,7 +5,7 @@ await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
 harness.setMouseButtonPressed(false); await harness.stepFrames(30);
 const runtimeScene = harness.getCurrentRuntimeScene();
-const world = runtimeScene.__rubbleWorld;
+const world = runtimeScene.__destructionWorld;
 const gl = runtimeScene.getGame().getRenderer().getThreeRenderer().getContext();
 const pixel = new Uint8Array(4);
 // The logic steps do not draw: draw the frame, then count the black points of a 7x5 grid.
