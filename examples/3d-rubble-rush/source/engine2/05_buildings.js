@@ -59,6 +59,8 @@ class BuildingGenerator {
     this.pieces = [];
     this.obstacles = [];
     this.tint = null;
+    // The side of the main sign (hotel, warehouse, lobby): the street side of a building of the skyline.
+    this.signSide = (spec.fronts || [0])[0];
   }
 
   rnd(a, b) {
@@ -147,7 +149,49 @@ class BuildingGenerator {
       z += height;
     }
     this.top = z;
+    if (this.spec.backdrop) return this.backdrop();
     for (let f = 0; f < floors; f++) this.level(f);
+    this.roof();
+    return this.pieces;
+  }
+
+  /**
+   * A building of the skyline, outside the play area: its facades on the streets (sides `fronts`) as on the
+   * buildings of the game, but with windows of one pane and no shop interiors; blank party walls on the other
+   * sides; a roof; and a dark block inside, seen through the windows. About a fifth of the pieces of a playable
+   * building of the same size.
+   */
+  backdrop() {
+    const s = this.style;
+    // Towers and office blocks stand on their own: facades all around.
+    const fronts = s.curtain || s.ribbon ? [0, 1, 2, 3] : this.spec.fronts || [0];
+    const t = this.t;
+    this.lite = true;
+    for (let side = 0; side < 4; side++) {
+      if (fronts.includes(side)) {
+        for (let f = 0; f < this.levels.length; f++) {
+          const [z0, z1] = this.levels[f];
+          this.facade(side, f, z0, z1);
+          if (s.courses && f > 0) this.band(side, z1 - 0.2, z1, 0.08, 'trim');
+        }
+      } else {
+        const [a0, a1] = this.sideRange(side);
+        this.fbox(side, a0, a1, 0, t, 0, this.top, s.curtain ? 'panel' : s.wall, this.wallFaces(side), this.tint);
+      }
+    }
+    const shade = this.rnd(0.75, 1.2);
+    this.box(t, t, 0, this.W - t, this.D - t, this.top - 0.25, 'backdropCore', ALL_SKIN,
+      [shade, shade * this.rnd(0.95, 1.02), shade * this.rnd(0.95, 1.08)]);
+    // Offices: the ceiling lights of each floor, behind the glass.
+    if (s.curtain || s.ribbon) {
+      for (const [z0, z1] of this.levels.slice(1)) {
+        for (let side = 0; side < 4; side++) {
+          const [a0, a1] = this.sideRange(side);
+          this.fbox(side, a0 + 0.3, a1 - 0.3, t, t + 0.6, z1 - (s.ribbon ? 0.75 : 1.0), z1 - (s.ribbon ? 0.65 : 0.9), 'light');
+        }
+      }
+    }
+    this.box(t, t, this.top - 0.25, this.W - t, this.D - t, this.top, 'slabRoof', faceCode([1, 1, 1, 1, 3, 1]));
     this.roof();
     return this.pieces;
   }
@@ -432,6 +476,10 @@ class BuildingGenerator {
     const s = this.style;
     const fd0 = 0.1, fd1 = 0.18, bar = 0.06;
     const frameFaces = ALL_SKIN;
+    if (this.lite) {
+      columns = 1;
+      transom = false;
+    }
     this.fbox(side, w0, w1, fd0, fd1, z0, z0 + bar, s.frame, frameFaces);
     this.fbox(side, w0, w1, fd0, fd1, z1 - bar, z1, s.frame, frameFaces);
     this.fbox(side, w0, w0 + bar, fd0, fd1, z0 + bar, z1 - bar, s.frame, frameFaces);
@@ -457,7 +505,7 @@ class BuildingGenerator {
   /** A band of trim along the whole side, in front of the wall. */
   band(side, z0, z1, depth, mat, col) {
     const [a0, a1] = side === 0 || side === 2 ? [-depth, this.W + depth] : [0, this.D];
-    for (const [s0, s1] of this.segments(a0, a1, 3)) this.fbox(side, s0, s1, -depth, 0, z0, z1, mat, ALL_SKIN, col);
+    for (const [s0, s1] of this.segments(a0, a1, this.lite ? 12 : 3)) this.fbox(side, s0, s1, -depth, 0, z0, z1, mat, ALL_SKIN, col);
   }
 
   groundFacade(side, z0, z1) {
@@ -505,10 +553,10 @@ class BuildingGenerator {
       // Fixed 10 cm into the facade, above the shop window.
       this.tilted(side, (g0 + g1) / 2, 0.1 - Math.cos(angle) * depth / 2, glassTop + 0.25 - Math.sin(angle) * depth / 2,
         g1 - g0 - 0.1, depth, 0.04, angle, 'awning', linear(awnings[(store + side) % awnings.length]));
-      this.shopInterior(side, g0, g1);
+      if (!this.lite) this.shopInterior(side, g0, g1);
     }
-    if (this.spec.style === 'hotel' && side === 0) {
-      const mid = this.W / 2;
+    if (this.spec.style === 'hotel' && side === this.signSide && !this.lite) {
+      const mid = (a0 + a1) / 2;
       this.fbox(side, mid - 4.8, mid + 4.8, -0.14, -0.02, z1 - 1.3, z1 - 0.1, 'signHotel');
     }
   }
@@ -518,7 +566,7 @@ class BuildingGenerator {
     const fd0 = 0.08, fd1 = 0.16, bar = 0.05;
     this.fbox(side, w0, w1, fd0, fd1, z1 - bar, z1, frame);
     this.fbox(side, w0, w1, fd0, fd1, z0, z0 + bar, frame);
-    const n = Math.max(1, Math.round((w1 - w0) / 1.3));
+    const n = this.lite ? 1 : Math.max(1, Math.round((w1 - w0) / 1.3));
     let last = w0;
     for (let i = 1; i <= n; i++) {
       const a = i === n ? w1 : w0 + ((w1 - w0) * i) / n;
@@ -547,7 +595,9 @@ class BuildingGenerator {
         this.fbox(side, w0, w1, 0, t, z0 + 3.4, z1, s.wall, faces, this.tint);
       }
     });
-    if (side === 0) this.fbox(side, this.W / 2 - 2.4, this.W / 2 + 2.4, -0.1, 0, z1 - 0.85, z1 - 0.25, 'sign7');
+    const [a0, a1] = this.sideRange(side);
+    const mid = (a0 + a1) / 2;
+    if (side === this.signSide) this.fbox(side, mid - 2.4, mid + 2.4, -0.1, 0, z1 - 0.85, z1 - 0.25, 'sign7');
   }
 
   lobby(side, z0, z1) {
@@ -559,7 +609,7 @@ class BuildingGenerator {
     // An open doorway on the entrance side, between the columns behind the facade if there are some.
     const doorMid = s.perimeterColumns ? this.W * 0.3 : this.W / 2;
     const door = side === this.spec.entrance ? [doorMid - 0.9, doorMid + 0.9] : null;
-    for (const [b0, b1] of this.segments(a0, a1, 3)) {
+    for (const [b0, b1] of this.segments(a0, a1, this.lite ? 6 : 3)) {
       if (door && b0 < door[1] && b1 > door[0]) {
         if (door[0] - b0 > 0.3) this.shopWindow(side, b0, door[0], z0, glassTop);
         if (b1 - door[1] > 0.3) this.shopWindow(side, door[1], b1, z0, glassTop);
@@ -571,7 +621,8 @@ class BuildingGenerator {
       }
       this.fbox(side, b0, b1, 0, t, glassTop, z1, s.curtain ? 'panel' : s.wall, faces, this.tint);
     }
-    if (side === 0) this.fbox(side, this.W / 2 - 2.4, this.W / 2 + 2.4, -0.12, 0, glassTop + 0.15, glassTop + 0.75, 'sign6');
+    const mid = (a0 + a1) / 2;
+    if (side === this.signSide) this.fbox(side, mid - 2.4, mid + 2.4, -0.12, 0, glassTop + 0.15, glassTop + 0.75, 'sign6');
   }
 
   hall(side, z0, z1) {
@@ -593,7 +644,8 @@ class BuildingGenerator {
     if (f === 0) return this.lobby(side, z0, z1);
     const t = this.t;
     const [a0, a1] = this.sideRange(side);
-    const n = Math.max(1, Math.round((a1 - a0) / this.style.bay));
+    // On the skyline, panes of up to 6 m: a fifth of the pieces, and the same look from afar.
+    const n = Math.max(1, Math.round((a1 - a0) / (this.lite ? 6 : this.style.bay)));
     const spandrel = 0.75;
     for (let i = 0; i < n; i++) {
       const b0 = a0 + ((a1 - a0) * i) / n, b1 = a0 + ((a1 - a0) * (i + 1)) / n;
@@ -610,11 +662,11 @@ class BuildingGenerator {
     const faces = this.wallFaces(side);
     const [a0, a1] = this.sideRange(side);
     const sill = 1.0, head = 0.6;
-    for (const [b0, b1] of this.segments(a0, a1, 3)) {
+    for (const [b0, b1] of this.segments(a0, a1, this.lite ? 8 : 3)) {
       this.fbox(side, b0, b1, -0.05, t, z0, z0 + sill, s.wall, faces);
       this.fbox(side, b0, b1, 0, t, z1 - head, z1, s.wall, faces);
     }
-    const n = Math.max(1, Math.round((a1 - a0) / s.bay));
+    const n = Math.max(1, Math.round((a1 - a0) / (this.lite ? 6 : s.bay)));
     for (let i = 0; i < n; i++) {
       const b0 = a0 + ((a1 - a0) * i) / n, b1 = a0 + ((a1 - a0) * (i + 1)) / n;
       this.fbox(side, b0, b0 + 0.08, 0.04, 0.16, z0 + sill, z1 - head, s.frame);
@@ -676,10 +728,10 @@ class BuildingGenerator {
       const faces = this.wallFaces(side);
       const [a0, a1] = this.sideRange(side);
       if (s.curtain) {
-        for (const [s0, s1] of this.segments(a0, a1, 3)) this.fbox(side, s0, s1, 0, t, z, z + 1.1, 'panel', faces);
+        for (const [s0, s1] of this.segments(a0, a1, this.lite ? 12 : 3)) this.fbox(side, s0, s1, 0, t, z, z + 1.1, 'panel', faces);
         continue;
       }
-      for (const [s0, s1] of this.segments(a0, a1, 3)) {
+      for (const [s0, s1] of this.segments(a0, a1, this.lite ? 12 : 3)) {
         this.fbox(side, s0, s1, 0, t, z, z + 0.9, s.wall, faces, this.tint);
         this.fbox(side, s0, s1, -0.05, t + 0.05, z + 0.9, z + 1.02, 'trim', faces);
       }

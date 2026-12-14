@@ -12,6 +12,7 @@ Environment:
   GDEVELOP_CLI   the `gdevelop` executable of an unpacked GDevelop for Linux (5.6.289 or newer). Required.
   TEST_OUTPUT    where screenshots and results are written (default: <temp folder>/rubble-rush-tests/<test>/).
   TEST_TIMEOUT   time budget of one test in milliseconds (default: 120000).
+  TEST_PROJECT   another project file to test (default: ../3d-rubble-rush.json).
 
 Needs `xvfb-run` (package xvfb) and the runtime libraries of Electron.
 """
@@ -26,7 +27,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.join(HERE, '..', '3d-rubble-rush.json')
+PROJECT = os.environ.get('TEST_PROJECT') or os.path.join(HERE, '..', '3d-rubble-rush.json')
 GDEVELOP = os.environ.get('GDEVELOP_CLI')
 OUTPUT = os.environ.get('TEST_OUTPUT') or os.path.join(tempfile.gettempdir(), 'rubble-rush-tests')
 TIMEOUT_MS = int(os.environ.get('TEST_TIMEOUT', '120000'))

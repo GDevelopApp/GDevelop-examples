@@ -118,7 +118,7 @@ const FRAG_EMISSIVE = `
 const createRenderResources = (scene) => {
   const imageManager = scene.getGame().getImageManager();
   const getImage = (name) => {
-    const texture = imageManager.getPIXITexture('mat/' + name);
+    const texture = imageManager.getPIXITexture(name.includes('/') ? name : 'mat/' + name);
     const source = texture && texture.baseTexture && texture.baseTexture.resource && texture.baseTexture.resource.source;
     return source && source.width ? source : null;
   };

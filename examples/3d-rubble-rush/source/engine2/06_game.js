@@ -14,6 +14,16 @@ Object.assign(RubbleWorld.prototype, {
       this.addBuilding(spec.name, generator.generate(), spec.seed || hashString(spec.name),
         [spec.x + (spec.w * M) / 2, spec.y + (spec.d * M) / 2], spec.baseZ);
     }
+    for (const spec of layout.backdrop || []) {
+      const generator = new BuildingGenerator(Object.assign({ backdrop: true }, spec));
+      this.addBackdrop(generator.generate(), spec);
+    }
+    for (const [x0, y0, z0, x1, y1, z1, mat] of layout.backdropBoxes || []) {
+      const p = new Piece(MAT[mat], [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]);
+      p.faces = faceCode([1, 1, 1, 1, 3, 1]);
+      p.state = S_STATIC;
+      this.poolBackdrop.add(p);
+    }
     this.finishBuild();
     this.buildTime = performance.now() - t0;
   },
@@ -33,6 +43,19 @@ Object.assign(RubbleWorld.prototype, {
     b.massInit = b.standing;
     this.piecesTotal += b.pieces.size;
     return b;
+  },
+
+  /** A building of the skyline: drawn only. A box around it stops the shots. */
+  addBackdrop(pieces, spec) {
+    let top = 0;
+    for (const p of pieces) {
+      p.state = S_STATIC;
+      (p.material.kind === 'glass' ? this.poolBackdropGlass : this.poolBackdrop).add(p);
+      top = Math.max(top, p.computeBB()[5]);
+    }
+    const hw = (spec.w * M) / 2, hd = (spec.d * M) / 2, baseZ = spec.baseZ || 0;
+    this.backdrop.push({ c: [spec.x + hw, spec.y + hd, (baseZ + top) / 2], h: [hw, hd, (top - baseZ) / 2], q: null });
+    this.backdropPieces += pieces.length;
   },
 
   finishBuild() {

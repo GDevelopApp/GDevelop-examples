@@ -118,6 +118,8 @@ class RubbleWorld {
     this.messageTimer = 0;
     this.recoil = 0;
     this.ground = [];
+    this.backdrop = [];
+    this.backdropPieces = 0;
     this.built = false;
   }
 
@@ -134,7 +136,11 @@ class RubbleWorld {
     this.poolGlassMoving = new InstancePool(this.threeGroup, r.box, r.glassMaterial, 256, false);
     this.poolFly = new InstancePool(this.threeGroup, r.rock, r.pieceMaterial, 1024, true);
     this.poolRest = new InstancePool(this.threeGroup, r.rock, r.pieceMaterial, 2048, true);
-    this.pools = [this.poolStatic, this.poolMoving, this.poolGlass, this.poolGlassMoving, this.poolFly, this.poolRest];
+    // The skyline never changes: its own pools are uploaded once, and cast no shadow (it is outside the shadow map).
+    this.poolBackdrop = new InstancePool(this.threeGroup, r.box, r.pieceMaterial, 16384, false);
+    this.poolBackdropGlass = new InstancePool(this.threeGroup, r.box, r.glassMaterial, 4096, false);
+    this.pools = [this.poolStatic, this.poolMoving, this.poolGlass, this.poolGlassMoving, this.poolFly, this.poolRest,
+      this.poolBackdrop, this.poolBackdropGlass];
     this.ready = true;
     const world = this;
     gdjs.registerRuntimeSceneUnloadedCallback((scene) => {
@@ -1249,6 +1255,15 @@ class RubbleWorld {
         const n = [0, 0, 0];
         n[_hit[1]] = _hit[2];
         result = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: n[0], ny: n[1], nz: n[2], kind: 'car', car };
+      }
+    }
+    for (const box of this.backdrop) {
+      const t = rayPiece(box, o, d, best, _hit);
+      if (t < best) {
+        best = t;
+        const n = [0, 0, 0];
+        n[_hit[1]] = _hit[2];
+        result = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: n[0], ny: n[1], nz: n[2], kind: 'backdrop' };
       }
     }
     if (dz < -1e-6) {

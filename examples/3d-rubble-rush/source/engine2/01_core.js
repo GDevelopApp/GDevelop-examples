@@ -29,7 +29,9 @@ const S_GONE = 3;
 
 /** Albedo layers of the texture array (files assets/mat/<name>.jpg). */
 const TEXTURES = ['white', 'concrete', 'brick', 'stone', 'plaster', 'limestone', 'wood_floor', 'tile_floor',
-  'carpet', 'ceiling', 'roof', 'metal', 'wood', 'fabric', 'rubble', 'signs', 'clock', 'siding', 'shingles'];
+  'carpet', 'ceiling', 'roof', 'metal', 'wood', 'fabric', 'rubble', 'signs', 'clock', 'siding', 'shingles',
+  // The texture of the sidewalk objects of the scene (a resource of its own, not in mat/).
+  'gen/sidewalk.png'];
 /** Normal map layers ('flat' is generated). */
 const NORMALS = ['flat', 'concrete_n', 'brick_n', 'stone_n', 'plaster_n', 'limestone_n', 'wood_floor_n',
   'tile_floor_n', 'roof_n', 'rubble_n', 'siding_n', 'shingles_n'];
@@ -68,6 +70,8 @@ const LOOKS = {
   screen: { tex: 'white', color: 0x101418, rough: 0.15, metal: 0.4 },
   leaves: { tex: 'rubble', nrm: 'rubble_n', size: [0.5, 0.5], color: 0x4a8a36, rough: 0.9, nstr: 2 },
   glassShard: { tex: 'white', color: 0x9cc0d0, rough: 0.05, metal: 0.9 },
+  room: { tex: 'ceiling', size: [3, 3], color: 0x6a6660, rough: 1 },
+  sidewalk: { tex: 'gen/sidewalk.png', size: [3.5, 3.5], rough: 0.9 },
   clock: { tex: 'clock', size: [2.6, 2.6], rough: 0.6, emis: 0.12, decal: [0, 1] },
   signHotel: { tex: 'signs', size: [9.6, 1.2], rough: 0.4, emis: 0.5, decal: [0, 8] },
 };
@@ -110,6 +114,9 @@ defMat('slabConcrete', ['concreteCore', 'concrete', 'concrete', 'concrete'], sla
 defMat('slabRoof', ['concreteCore', 'concrete', 'plaster', 'roof'], slabProps);
 defMat('frameWhite', ['metalWhite', 'metalWhite', 'metalWhite', 'metalWhite'], { res: 0.6, cant: 1.6, hang: 1.2, dens: 2.7, chunk: 0.3, kind: 'frame', collide: false });
 defMat('frameDark', ['metalDark', 'metalDark', 'metalDark', 'metalDark'], { res: 0.6, cant: 1.6, hang: 1.2, dens: 2.7, chunk: 0.3, kind: 'frame', collide: false });
+// The inside of the buildings of the skyline, seen through their windows.
+defMat('backdropCore', ['room', 'room', 'room', 'room'], { res: 1, kind: 'wall', collide: false });
+defMat('sidewalk', ['concreteCore', 'concrete', 'concrete', 'sidewalk'], { res: 1, kind: 'struct', collide: false });
 defMat('glass', ['glassShard', 'glassShard', 'glassShard', 'glassShard'], { res: 0.05, cant: 0.8, hang: 0.8, dens: 2.5, chunk: 0.3, kind: 'glass' });
 defMat('panel', ['metalDark', 'panel', 'metalDark', 'metalDark'], { res: 0.5, cant: 1.6, hang: 1.2, dens: 1.5, chunk: 0.4, kind: 'frame' });
 defMat('wood', ['wood', 'wood', 'wood', 'wood'], furnProps(0.45, 0.7, 0.25));

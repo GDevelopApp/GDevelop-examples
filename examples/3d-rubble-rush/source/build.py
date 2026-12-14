@@ -273,7 +273,7 @@ for k in range(0, len(MAT_IMAGES), 6):
     cube('MaterialPalette%d' % (k // 6 + 1), names[0], 10, 10, 10,
          faces={f: n for f, n in zip(['front', 'back', 'left', 'right', 'top', 'bottom'], names)})
     folder[-1] = ('Technical', 'MaterialPalette%d' % (k // 6 + 1))
-cube('Ground', 'gen/asphalt.png', 9000, 9000, 60, [physics('Static', friction=0.9)], shadow=False, repeat=True, tile=0.25)
+cube('Ground', 'gen/asphalt.png', 18000, 18000, 60, [physics('Static', friction=0.9)], shadow=False, repeat=True, tile=0.25)
 folder[-1] = ('World', 'Ground')
 cube('Sidewalk', 'gen/sidewalk.png', 100, 100, 8, [physics('Static', friction=0.9)], shadow=False, repeat=True, tile=0.6,
      faces={'left': 'gen/concrete.png', 'right': 'gen/concrete.png', 'top': 'gen/concrete.png', 'bottom': 'gen/concrete.png'})
@@ -302,9 +302,6 @@ model('Tree', '3D City Kit (Suburban)/Nature/Tree Large.glb', 420, rot_z=0,
 model('Cone', '3D Cars/Cone.glb', 70, behaviors=[physics('Dynamic', density=0.5)], folder_name='Props')
 model('Dumpster', '3D City Kit (Roads)/Props/Dumpster.glb', 420, rot_z=90, behaviors=[physics('Dynamic', density=2.0)],
       folder_name='Props')
-for letter in 'ABCDEFGHIJ':
-    model('Skyline' + letter, '3D City Kit (Commercial)/Buildings/Building %s.glb' % letter, 1100, shadow=False,
-          receive=False, folder_name='Skyline')
 
 model('Rocket', '3D Blaster Kit/Projectile/Bullet Foam Tip Thick.glb', 700, rot_z=90, shadow=False, folder_name='Weapons')
 model('Charge', '3D Blaster Kit/Weapon/Grenade B.glb', 150, shadow=False, folder_name='Weapons')
@@ -424,6 +421,7 @@ ui_button('PlayAgainButton', 'Play again')
 ui_button('MainMenuButton', 'Main menu')
 
 # ------------------------------------------------------------------ city layout
+import math, random  # noqa: E402
 BASEZ = 8
 EXTENT = 2600
 # Buildings: name, x, y (scene units, corner), width and depth (meters), floors, style, rows of the sign atlas.
@@ -447,9 +445,86 @@ WALKABLE = {
 }
 # Height of the ground: sidewalks are raised, roads are at 0.
 GROUND = [[x0, y0, x0 + EXTENT - 350, y0 + EXTENT - 350, BASEZ] for x0 in (-EXTENT, 350) for y0 in (-EXTENT, 350)]
+# The skyline: rows of buildings along the street around the play area, facing it, generated like the buildings
+# of the game but only drawn (they neither break nor collide; shots stop on them). A road of 700 crosses each row.
+RING = 700
+RING_OUTER = EXTENT + RING
+OUTER = 4600
+OUTER_BLOCKS = []
+for k in (-1, 1):
+    for a0, a1 in ((-OUTER, -350), (350, OUTER)):
+        y0, y1 = (RING_OUTER, OUTER) if k > 0 else (-OUTER, -RING_OUTER)
+        OUTER_BLOCKS.append((a0, y0, a1, y1))
+    for a0, a1 in ((-RING_OUTER, -350), (350, RING_OUTER)):
+        x0, x1 = (RING_OUTER, OUTER) if k > 0 else (-OUTER, -RING_OUTER)
+        OUTER_BLOCKS.append((x0, a0, x1, a1))
+# Rows of the sign atlas with shop names (row 0 is the Grand Hotel, row 6 "OFFICES").
+SHOP_SIGNS = [1, 2, 3, 4, 5, 7]
+SKYLINE_STYLES = [('brick', 4, 7), ('brick', 3, 6), ('shops', 3, 5), ('shops', 4, 6), ('hotel', 6, 9),
+                  ('office', 6, 10), ('warehouse', 3, 4), ('tower', 10, 15)]
+SKYLINE_SIZES = {'brick': (10.4, 15.6), 'shops': (11.2, 16.8), 'hotel': (14.5, 20.3), 'office': (12.6, 18.0),
+                 'warehouse': (13.6, 20.4), 'tower': (12.0, 16.5)}
+skyline_random = random.Random(11)
+
+
+def skyline_row(side, a_from, a_to, corridor_end):
+    """Buildings along the street side `side` (0: north row, facing +y; 1: east, facing -x; 2: south; 3: west),
+    from a_from to a_to along the row; the building at corridor_end (a_from or a_to) also faces the main road."""
+    out = []
+    a = a_from
+    while a_to - a > 6 * M_PX:
+        style, f0, f1 = skyline_random.choice(SKYLINE_STYLES)
+        w0, w1 = SKYLINE_SIZES[style]
+        width = min(skyline_random.uniform(w0, w1), (a_to - a) / M_PX)
+        if (a_to - a) / M_PX - width < 6:
+            width = (a_to - a) / M_PX
+        depth = skyline_random.uniform(11, 16)
+        setback = 1.6 * M_PX
+        front = {0: 2, 2: 0, 1: 3, 3: 1}[side]
+        fronts = [front]
+        a0, a1 = a, a + width * M_PX
+        if abs(a0 - corridor_end) < 1:
+            fronts.append(3 if side in (0, 2) else 0)
+        if abs(a1 - corridor_end) < 1:
+            fronts.append(1 if side in (0, 2) else 2)
+        if side == 0:
+            x, y, w, d = a0, -RING_OUTER - setback - depth * M_PX, width, depth
+        elif side == 2:
+            x, y, w, d = a0, RING_OUTER + setback, width, depth
+        elif side == 1:
+            x, y, w, d = RING_OUTER + setback, a0, depth, width
+        else:
+            x, y, w, d = -RING_OUTER - setback - depth * M_PX, a0, depth, width
+        out.append({'name': 'Skyline %d' % (len(skyline) + len(out)), 'x': round(x, 1), 'y': round(y, 1),
+                    'w': round(w, 2), 'd': round(d, 2), 'floors': skyline_random.randint(f0, f1), 'style': style,
+                    'signs': skyline_random.sample(SHOP_SIGNS, 3), 'fronts': fronts, 'baseZ': BASEZ})
+        # Now and then a narrow alley between two buildings.
+        a = a1 + (skyline_random.choice([0, 0, 0, 2.5]) * M_PX)
+    return out
+
+
+M_PX = 44
+skyline = []
+for side in range(4):
+    # The north and south rows go on past the corners, behind the ends of the east and west rows.
+    end = RING_OUTER + (16.6 * M_PX if side in (0, 2) else 0)
+    for a_from, a_to, corridor_end in ((-end, -350 - 1.6 * M_PX, -350 - 1.6 * M_PX),
+                                       (350 + 1.6 * M_PX, end, 350 + 1.6 * M_PX)):
+        skyline += skyline_row(side, a_from, a_to, corridor_end)
+# At the end of each main road, a taller building closes the view.
+for side, (x, y, w, d, fronts) in enumerate([(-9 * M_PX, -OUTER - 18 * M_PX, 18, 16, [2]),
+                                              (OUTER + 2 * M_PX, -9 * M_PX, 16, 18, [3]),
+                                              (-9 * M_PX, OUTER + 2 * M_PX, 18, 16, [0]),
+                                              (-OUTER - 18 * M_PX, -9 * M_PX, 16, 18, [1])]):
+    style = ['hotel', 'office', 'tower', 'hotel'][side]
+    skyline.append({'name': 'Skyline end %d' % side, 'x': x, 'y': y, 'w': w, 'd': d,
+                    'floors': [10, 12, 16, 9][side], 'style': style, 'signs': skyline_random.sample(SHOP_SIGNS, 3), 'fronts': fronts,
+                    'baseZ': 0})
 city_layout = {'buildings': [dict({'name': n, 'x': x, 'y': y, 'w': w, 'd': d, 'floors': f, 'style': st, 'signs': sg,
                                    'baseZ': BASEZ}, **WALKABLE.get(n, {})) for n, x, y, w, d, f, st, sg in BUILDINGS],
-               'ground': GROUND}
+               'ground': GROUND, 'backdrop': skyline,
+               # The sidewalks of the skyline, drawn with it (a block of sidewalk object would cost ~6 draw calls).
+               'backdropBoxes': [[x0, y0, 0, x1, y1, BASEZ, 'sidewalk'] for x0, y0, x1, y1 in OUTER_BLOCKS]}
 
 instances = []
 
@@ -470,7 +545,7 @@ def inst(name, x, y, z=0, layer='', w=None, h=None, d=None, angle=0, rx=0, ry=0,
     return i
 
 
-inst('Ground', -4500, -4500, -60, w=9000, h=9000, d=60, locked=True)
+inst('Ground', -9000, -9000, -60, w=18000, h=18000, d=60, locked=True)
 # Sidewalk blocks: one per quadrant, around the crossroads (roads are 700 wide).
 for qx in (-1, 1):
     for qy in (-1, 1):
@@ -479,10 +554,12 @@ for qx in (-1, 1):
         inst('Sidewalk', x0, y0, 0, w=EXTENT - 350, h=EXTENT - 350, d=BASEZ, locked=True)
 # Lane markings and crosswalks.
 # Each road arm has one dashed line, repeating its texture (a single draw call).
-for start in (-EXTENT, 480):
-    inst('RoadLine', start, -5, 0, w=2100, h=10, d=1)
+# They go on through the streets of the skyline.
+LINE = OUTER - 500
+for start in (-OUTER, 480):
+    inst('RoadLine', start, -5, 0, w=LINE, h=10, d=1)
     # Rotated around its center: place the center on the vertical road.
-    inst('RoadLine', -1050, start + 1050 - 5, 0, angle=90, w=2100, h=10, d=1)
+    inst('RoadLine', -LINE / 2, start + LINE / 2 - 5, 0, angle=90, w=LINE, h=10, d=1)
 for (x, y, w, h) in [(-350, -520, 700, 150), (-350, 370, 700, 150), (-520, -350, 150, 700), (370, -350, 150, 700)]:
     inst('Crosswalk', x, y, 0, w=w, h=h, d=1, angle=0)
 # Invisible walls keeping the player in the block.
@@ -510,16 +587,6 @@ for x, y in [(380, -620), (420, -660), (-640, 380), (-600, 420), (380, 1500), (4
     inst('Cone', x, y, BASEZ)
 inst('Dumpster', 1300, -460, BASEZ, angle=0)
 inst('Dumpster', -1450, 420, BASEZ, angle=180)
-
-# Distant skyline, outside the boundary.
-import math, random  # noqa: E402
-random.seed(4)
-for i in range(26):
-    a = i / 26 * math.tau
-    r = 3600 + random.uniform(0, 700)
-    letter = 'ABCDEFGHIJ'[i % 10]
-    w, h, d = model_sizes['Skyline' + letter]
-    inst('Skyline' + letter, math.cos(a) * r - w / 2, math.sin(a) * r - h / 2, 0, angle=random.choice([0, 90, 180, 270]))
 
 # The title scene shows the same streets.
 WORLD_INSTANCES = copy.deepcopy(instances)
