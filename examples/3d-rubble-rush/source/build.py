@@ -251,6 +251,15 @@ for face in ['front', 'back', 'left', 'right', 'top', 'bottom']:
     player['content'][face + 'FaceVisible'] = False
     player['content'][face + 'FaceResourceName'] = 'gen/white.png'
 player['content']['isCastingShadow'] = False
+# Gamepad: the left stick walks, A jumps, the right stick turns the camera.
+player['behaviors'] += [
+    {'name': 'Shooter3DGamepadMapper', 'type': 'Gamepads::Shooter3DGamepadMapper', 'PhysicsCharacter3D': 'PhysicsCharacter3D',
+     'GamepadIdentifier': 1, 'WalkStick': 'Left', 'CameraStick': 'Right', 'JumpButton': 'A or Cross'},
+    {'name': 'FirstPersonGamepadMapper', 'type': 'Gamepads::FirstPersonGamepadMapper', 'Object3D': 'Object3D',
+     'GamepadIdentifier': 1, 'CameraStick': 'Right', 'HorizontalRotationSpeedMax': 180, 'HorizontalRotationAcceleration': 540,
+     'HorizontalRotationDeceleration': 1080, 'VerticalRotationSpeedMax': 120, 'VerticalRotationAcceleration': 360,
+     'VerticalRotationDeceleration': 720, 'VerticalAngleMin': -85, 'VerticalAngleMax': 85, 'OffsetZ': 0},
+]
 add_object(player, 'World')
 crosshair = copy.deepcopy(base_objects['Crosshair'])
 crosshair['content'].update({'Color': '255;255;255', 'TargetColor': '255;120;60', 'MaxSpread': 14})
@@ -650,6 +659,16 @@ LOCKED = cond('MousePointerLock::isPointerLocked', '', '')
 PLAYING = svar_is('State', 'playing')
 KEYBOARD = svar_is('ControlKind', 'Keyboard')
 TOUCH = svar_is('ControlKind', 'Touch')
+GAMEPAD = svar_is('ControlKind', 'Gamepad')
+
+
+def pad(button, just=False):
+    """A button of the first gamepad (Xbox names; the PlayStation buttons at the same place work too)."""
+    return cond('Gamepads::IsButtonJustPressed' if just else 'Gamepads::C_Button_pressed', '', '1', '"%s"' % button, '')
+
+
+def pad_stick_pushed(stick):
+    return cond('Gamepads::StickForce', '', '>', '0.3', '1', '"%s"' % stick, '')
 PAUSED = cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '')
 NOT_PAUSED = cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '', inverted=True)
 
@@ -671,7 +690,8 @@ def scene_change(name):
 
 
 # The last device used chooses the controls: "Touch" after a finger touches the screen, "Keyboard" after a key
-# or a mouse click (touches stop the mouse events that browsers send after them).
+# or a mouse click (touches stop the mouse events that browsers send after them), "Gamepad" after a button or a
+# stick of a gamepad.
 CONTROL_KIND_JS = '''const input = runtimeScene.getGame().getInputManager();
 const controlKind = runtimeScene.getGame().getVariables().get('ControlKind');
 const startedTouches = input.getStartedTouchIdentifiers();
@@ -691,12 +711,16 @@ def control_kind_at_start():
             ev([cond('SystemInfo::HasTouchScreen', '', inverted=True)], [set_svar('ControlKind', 'Keyboard')]),
         ]),
         js(CONTROL_KIND_JS),
+        ev([or_(cond('Gamepads::C_Any_Button_pressed', '', '1', ''), pad_stick_pushed('Left'), pad_stick_pushed('Right'))],
+           [set_svar('ControlKind', 'Gamepad')]),
     ]
 
 
 WEAPON_HINTS = {
     'Keyboard': ['CLICK  to fire a rocket', 'HOLD CLICK  and drag to cut through walls',
                  'CLICK  plant a charge  -  RIGHT CLICK / F  detonate', 'CLICK  to punch through a wall'],
+    'Gamepad': ['RT  fire a rocket     LB RB  weapons', 'HOLD RT  to cut through walls     LB RB  weapons',
+                'RT  plant a charge  -  LT  detonate', 'RT  punch through a wall     LB RB  weapons'],
     'Touch': ['TAP  to fire a rocket', 'HOLD FIRE  and drag to cut through walls',
               'TAP  plant a charge  -  BLAST BUTTON  detonate', 'TAP  to punch through a wall'],
 }
@@ -736,10 +760,12 @@ events = [
                          act('ActivateBehavior', 'JumpButton', 'MultitouchButton', 'yes'),
                          act('ActivateBehavior', 'FireButton', 'ButtonFSM', 'yes'),
                          act('ActivateBehavior', 'DetonateButton', 'ButtonFSM', 'yes')]),
-            ev([KEYBOARD], [act('HideLayer', '', '"MobileControls"'), act('Montre', 'KeyBadge', ''), act('Montre', 'KeyText', ''),
-                            act('ActivateBehavior', 'JumpButton', 'MultitouchButton', 'no'),
-                            act('ActivateBehavior', 'FireButton', 'ButtonFSM', 'no'),
-                            act('ActivateBehavior', 'DetonateButton', 'ButtonFSM', 'no')]),
+            ev([or_(KEYBOARD, GAMEPAD)], [act('HideLayer', '', '"MobileControls"'),
+                                          act('ActivateBehavior', 'JumpButton', 'MultitouchButton', 'no'),
+                                          act('ActivateBehavior', 'FireButton', 'ButtonFSM', 'no'),
+                                          act('ActivateBehavior', 'DetonateButton', 'ButtonFSM', 'no')]),
+            ev([KEYBOARD], [act('Montre', 'KeyBadge', ''), act('Montre', 'KeyText', '')]),
+            ev([GAMEPAD], [act('Cache', 'KeyBadge'), act('Cache', 'KeyText')]),
         ]),
         comment('Touch: the left thumb moves with a floating joystick, the right one aims by dragging (the pointer lock '
                 'extension follows the finger) and fires with a quick tap. A tap on a weapon of the bar chooses it.'),
@@ -815,11 +841,14 @@ events = [
         ev([PLAYING, or_(key_just('Num4'), key_just('Numpad4'))], [set_var('Weapon', '4')]),
         ev([PLAYING, or_(key_just('q'), cond('IsMouseWheelScrollingDown', ''))], [set_var('Weapon', 'mod(Weapon, 4) + 1')]),
         ev([PLAYING, cond('IsMouseWheelScrollingUp', '')], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
+        ev([PLAYING, NOT_PAUSED, or_(pad('RB', True), pad('Right', True))], [set_var('Weapon', 'mod(Weapon, 4) + 1')]),
+        ev([PLAYING, NOT_PAUSED, or_(pad('LB', True), pad('Left', True))], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
         ev([], [D('SetCutterActive', 'no')]),
-        comment('Fire with the mouse (pointer locked), the fire button of the touch controls (held: it keeps firing '
-                'while the finger drags away to aim) or a quick tap.'),
+        comment('Fire with the mouse (pointer locked), the right trigger of a gamepad, the fire button of the touch '
+                'controls (held: it keeps firing while the finger drags away to aim) or a quick tap.'),
         ev([PLAYING, NOT_PAUSED, or_(
                 and_(KEYBOARD, LOCKED, cond('CompareTimer', '', '"LockClick"', '>=', '0.2'), cond('MouseButtonPressed', '', 'Left')),
+                and_(GAMEPAD, pad('RT')),
                 and_(TOUCH, or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))),
                 and_(TOUCH, cond('BooleanVariable', 'TapShot', 'True', '')))], [], [
             ev([var_is('Weapon', '=', '1'), cond('CompareTimer', '', '"RocketCooldown"', '>=', '0.7')],
@@ -832,6 +861,7 @@ events = [
         ev([PLAYING, NOT_PAUSED, var_is('Weapon', '=', '3'), or_(
                 and_(KEYBOARD, LOCKED, or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'),
                                            cond('KeyPressed', '', 'e'))),
+                and_(GAMEPAD, pad('LT')),
                 and_(TOUCH, button('DetonateButton'))), ONCE],
            [D('DetonateCharges')]),
         ev([], [act('SetBooleanVariable', 'TapShot', 'False', '')]),
@@ -841,6 +871,7 @@ events = [
         ev([], [D('Update')]),
         ev([], [set_var('Shake', 'Demolition::TakeShake()')]),
         ev([var_is('Shake', '>', '0.05')], [act('CameraShake::ShakeCamera', '', '0.12 + Shake * 0.5', '0', '0.25', '')]),
+        ev([var_is('Shake', '>', '0.3'), GAMEPAD], [act('Gamepads::A_Vibrate_controller', '', '1', '0.1 + Shake * 0.3', '')]),
         comment('Values read by the HUD and the gameplay tests.'),
         ev([], [
             set_var('Score', 'Demolition::Score()'),
@@ -908,6 +939,8 @@ events = [
             act('Delete', 'PauseDialog', ''),
             act('ActivateBehavior', 'Player', 'Shooter3DKeyboardMapper', 'no'),
             act('ActivateBehavior', 'Player', 'Shooter3DMultitouchMapper', 'no'),
+            act('ActivateBehavior', 'Player', 'Shooter3DGamepadMapper', 'no'),
+            act('ActivateBehavior', 'Player', 'FirstPersonGamepadMapper', 'no'),
             act('MousePointerLock::ExitPointerLock', '', ''),
             D('SaveBestScore', '"RubbleRush"'),
             act('ShowLayer', '', '"Overlay"'),
@@ -925,9 +958,10 @@ events = [
         ]),
         ev([svar_is('State', 'over'), cond('CompareTimer', '', '"Results"', '>=', '1')], [], [
             ev([or_(cond('PanelSpriteButton::PanelSpriteButton::IsClicked', 'PlayAgainButton', ''),
-                    cond('KeyPressed', '', 'r'), cond('KeyPressed', '', 'Return'))], [scene_change('City')]),
+                    cond('KeyPressed', '', 'r'), cond('KeyPressed', '', 'Return'), pad('A', True), pad('Start', True))],
+               [scene_change('City')]),
             ev([or_(cond('PanelSpriteButton::PanelSpriteButton::IsClicked', 'MainMenuButton', ''),
-                    cond('KeyPressed', '', 'Escape'))], [scene_change('Title')]),
+                    cond('KeyPressed', '', 'Escape'), pad('B', True))], [scene_change('Title')]),
         ]),
     ]),
 ]
@@ -945,6 +979,8 @@ title_events = [
 ] + control_kind_at_start() + [
     ev([KEYBOARD], [set_text('HowToText', '"WASD  move     SPACE  jump" + NewLine() + "MOUSE  aim     CLICK  fire" + '
                                          'NewLine() + "1 2 3 4  /  Q  /  WHEEL  weapons" + NewLine() + "ESC  pause"')]),
+    ev([GAMEPAD], [set_text('HowToText', '"LEFT STICK  move     A  jump" + NewLine() + "RIGHT STICK  aim     RT  fire" + '
+                                        'NewLine() + "LB  RB  weapons     LT  detonate" + NewLine() + "START  pause"')]),
     ev([TOUCH], [set_text('HowToText', '"LEFT THUMB  move" + NewLine() + "RIGHT THUMB  drag to aim, tap to fire" + '
                                       'NewLine() + "FIRE  hold it for the cutter" + NewLine() + "Tap a weapon to choose it"')]),
     comment('With the mouse, the click on "Play" already locks the pointer for the round.'),
@@ -1191,7 +1227,9 @@ for b in scene['behaviorsSharedData']:
         b['worldScale'] = 44
 scene['behaviorsSharedData'] = [b for b in scene['behaviorsSharedData']
                                 if b['type'] != 'SpriteMultitouchJoystick::FirstPersonMultitouchMapper']
-scene['behaviorsSharedData'].append({'name': 'Anchor', 'type': 'AnchorBehavior::AnchorBehavior'})
+scene['behaviorsSharedData'] += [{'name': 'Anchor', 'type': 'AnchorBehavior::AnchorBehavior'},
+                                 {'name': 'Shooter3DGamepadMapper', 'type': 'Gamepads::Shooter3DGamepadMapper'},
+                                 {'name': 'FirstPersonGamepadMapper', 'type': 'Gamepads::FirstPersonGamepadMapper'}]
 
 
 def folder_structure(folder_list):

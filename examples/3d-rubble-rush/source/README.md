@@ -6,7 +6,7 @@ Changes made in the GDevelop editor are overwritten by a rebuild: either keep wo
 
 ## Rebuild the project
 
-The build reads the GDevelop first person starter (`../../starting-first-person-shooter`). It copies models, sounds, particle presets, the title menu and the pause dialog from a checkout of the GDevelop-assets repository, next to GDevelop-examples or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). It takes the extensions of the touch controls and of the menus from a checkout of the GDevelop-extensions repository, next to GDevelop-examples or in the folder set by `GDEVELOP_EXTENSIONS` (its `extensions` folder). The scripts need Python 3 with numpy and Pillow.
+The build reads the GDevelop first person starter (`../../starting-first-person-shooter`). It copies models, sounds, particle presets, the title menu and the pause dialog from a checkout of the GDevelop-assets repository, next to GDevelop-examples or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). It takes the extensions of the touch controls, the gamepad and the menus from a checkout of the GDevelop-extensions repository, next to GDevelop-examples or in the folder set by `GDEVELOP_EXTENSIONS` (its `extensions` folder). The scripts need Python 3 with numpy and Pillow.
 
 Regenerate the textures, icons and sounds (only when their scripts change):
 
@@ -45,18 +45,20 @@ The game is 720 high and as wide as the screen (project setting "adapt width"). 
 
 ## Controls
 
-The controls follow the last device used: a finger on the screen shows the touch controls, a key or a mouse click hides them (global variable `ControlKind`). Touchscreens start with the touch controls.
+The controls follow the last device used: a finger on the screen shows the touch controls, a key or a mouse click hides them, and a gamepad button or stick switches to the gamepad (global variable `ControlKind`, which also picks the hints). Touchscreens start with the touch controls.
 
-| Keyboard and mouse | Touch | Action |
-|---|---|---|
-| Mouse (click to lock the pointer) | Drag on the right half | Look around |
-| WASD / Space | Floating joystick on the left half / jump button | Move / jump |
-| 1, 2, 3, 4, Q or the mouse wheel | Tap a weapon of the bar | Rocket launcher, cutter, charges, cannon |
-| Left click | Quick tap on the right half, or the fire button | Fire a rocket, hold the beam, plant a charge (5 at most), fire the cannon |
-| Right click, F or E | Detonate button (shown once a charge is planted) | Detonate the charges |
-| Escape or P | Pause button (top right) | Pause |
+| Keyboard and mouse | Touch | Gamepad | Action |
+|---|---|---|---|
+| Mouse (click to lock the pointer) | Drag on the right half | Right stick | Look around |
+| WASD / Space | Floating joystick on the left half / jump button | Left stick / A | Move / jump |
+| 1, 2, 3, 4, Q or the mouse wheel | Tap a weapon of the bar | LB, RB or the D-pad | Rocket launcher, cutter, charges, cannon |
+| Left click | Quick tap on the right half, or the fire button | RT | Fire a rocket, hold the beam, plant a charge (5 at most), fire the cannon |
+| Right click, F or E | Detonate button (shown once a charge is planted) | LT | Detonate the charges |
+| Escape or P | Pause button (top right) | Start | Pause |
 
 The touch controls come from the first person starter: the "Multitouch joystick" extension moves the player, and the "Mouse pointer lock" extension follows the finger that drags on the right half, as it follows the mouse. Holding the fire button keeps firing while the finger slides off it to aim, which is how the cutter cuts.
+
+The gamepad controls use the "Gamepads" extension: its first person mapper turns the camera with the right stick, its shooter mapper walks and jumps, and the scene events map the triggers and bumpers. Big blasts make the gamepad vibrate. The title menu and the pause dialog are navigated with the stick or the D-pad and A; on the results screen, A plays again and B goes to the main menu.
 
 The "First person camera" events put the camera at the eyes of the player every frame. The mouse-look behavior only moves the camera while the pointer is locked: a finger only "locks" it while it drags to aim, and a browser can refuse to lock it again just after Escape left the lock. Without these events, the camera would stay behind while the player walks, then jump to the player.
 
@@ -118,5 +120,6 @@ They are stored in the project by the build: run them from the editor's gameplay
 | title menu | The title menu over the city; on a phone-wide screen the controls card follows the right edge; Enter on "Play" starts the round |
 | touch controls | On a phone-wide screen: a tap fires, the joystick walks and the camera follows without aiming, a drag aims without firing, a tap on each weapon chooses it without firing or showing the joystick, the held fire button keeps the cutter on; the buttons follow the right edge |
 | pause | Leaving the pointer lock opens the pause dialog and stops the timer; Escape resumes and locks the pointer again; when the browser refuses the lock, the camera still follows the player; the pause button opens it; "Main menu" goes to the title |
+| gamepad | With a simulated gamepad: A on the title plays, the left stick walks with the camera following, the right stick aims, RT fires and holds the cutter, LB and RB change the weapon, RT plants and LT detonates the charges, Start pauses and resumes |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
