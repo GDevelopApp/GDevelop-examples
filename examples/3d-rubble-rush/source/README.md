@@ -133,3 +133,12 @@ GDEVELOP_CLI=/path/to/gdevelop python3 source/run_tests.py
 | gamepad | With a simulated gamepad: A on the title plays, the left stick walks with the camera following, the right stick aims, RT fires and holds the cutter, LB and RB change the weapon, RT plants and LT detonates the charges, Start pauses and resumes |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
+
+## Publishing (`publishing/`)
+
+`thumbnail.jpg` is the 16:9 thumbnail (1920×1080) and `DESCRIPTION.md` the description of the game. The thumbnail is a frame of the game: `thumbnail-shots.js` plants charges along the Brick Flats, detonates them, fires a rocket and shoots the collapse every few frames at 1920 wide, without the HUD (`python3 source/run_tests.py source/publishing/thumbnail-shots.js`). `shot.jpg` is the frame kept, and `make_thumbnail.py` adds the title (font Chango, from the "Open Font License" folder of the GDevelop-assets repository):
+
+```bash
+python3 source/publishing/make_thumbnail.py source/publishing/shot.jpg source/publishing/thumbnail.jpg
+```
+
