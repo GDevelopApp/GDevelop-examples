@@ -748,12 +748,14 @@ Object.assign(RubbleWorld.prototype, {
       // Keep the stack short so that it never reaches the message above.
       while (this.popupObjects.length > 4) this.popupObjects.shift().obj.deleteFromScene();
     }
+    // Right of the crosshair, whatever the width of the screen.
+    const x = this.scene.getLayer(layerName).getCameraX() + 60;
     for (let i = this.popupObjects.length - 1; i >= 0; i--) {
       const popup = this.popupObjects[i];
       popup.age += dt;
       popup.y += (popup.targetY - popup.y) * Math.min(1, dt * 10);
       const obj = popup.obj;
-      obj.setX(700);
+      obj.setX(x);
       obj.setY(popup.y);
       obj.setOpacity(255 * clamp((2.2 - popup.age) / 0.5, 0, 1) * clamp(popup.age / 0.12, 0, 1));
       if (popup.age > 2.2) {
@@ -763,17 +765,23 @@ Object.assign(RubbleWorld.prototype, {
     }
   },
 
-  saveBestScore(key) {
-    let best = 0;
+  loadBestScore(key) {
     try {
-      best = parseFloat(localStorage.getItem(key + '.best') || '0') || 0;
-      if (this.score > best) {
-        best = Math.round(this.score);
-        localStorage.setItem(key + '.best', String(best));
-      }
+      return parseFloat(localStorage.getItem(key + '.best') || '0') || 0;
     } catch {
-      // Storage can be unavailable (private browsing): keep the best score of this session.
-      best = Math.max(best, this.score);
+      return 0;
+    }
+  },
+
+  saveBestScore(key) {
+    let best = this.loadBestScore(key);
+    if (this.score > best) {
+      best = Math.round(this.score);
+      try {
+        localStorage.setItem(key + '.best', String(best));
+      } catch {
+        // Storage can be unavailable (private browsing): keep the best score of this session.
+      }
     }
     this.bestScore = best;
   },

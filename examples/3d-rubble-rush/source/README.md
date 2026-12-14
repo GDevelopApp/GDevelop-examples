@@ -6,7 +6,7 @@ Changes made in the GDevelop editor are overwritten by a rebuild: either keep wo
 
 ## Rebuild the project
 
-The build reads the GDevelop first person starter (`../../starting-first-person-shooter`), and copies models, sounds and particle presets from a checkout of the GDevelop-assets repository. It looks for it next to GDevelop-examples, or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). The scripts need Python 3 with numpy and Pillow.
+The build reads the GDevelop first person starter (`../../starting-first-person-shooter`). It copies models, sounds, particle presets, the title menu and the pause dialog from a checkout of the GDevelop-assets repository, next to GDevelop-examples or in the folder set by `GDEVELOP_ASSETS` (its `assets/public` folder). It takes the extensions of the touch controls and of the menus from a checkout of the GDevelop-extensions repository, next to GDevelop-examples or in the folder set by `GDEVELOP_EXTENSIONS` (its `extensions` folder). The scripts need Python 3 with numpy and Pillow.
 
 Regenerate the textures, icons and sounds (only when their scripts change):
 
@@ -30,22 +30,33 @@ python3 build.py
 
 | File | What it makes |
 |---|---|
-| `build.py` | The project: objects, HUD, scene events, the Demolition extension (from `engine2/*.js`), the city layout and the gameplay tests (from `tests/*.js`). A rebuild gives the same file when nothing changed. |
+| `build.py` | The project: the title and city scenes, objects, HUD, touch controls, scene events, the Demolition extension (from `engine2/*.js`), the city layout and the gameplay tests (from `tests/*.js`). A rebuild gives the same file when nothing changed. |
 | `gen_materials.py` | The material textures and their normal maps (`../assets/mat/`): brick, stone, concrete, plaster, floors, roofs, siding, shingles, rubble, signs, clock. |
-| `gen_assets.py` | UI images, road textures and weapon icons (`../assets/gen/`). |
+| `gen_assets.py` | UI images, road textures, weapon icons and touch buttons (`../assets/gen/`). |
 | `gen_sounds.py` | The generated sounds (`../assets/sfx/`). |
 | `glb_bounds.py` | Reads the size of a GLB model, to scale the models. |
 
+## Scenes and screens
+
+- **Title**: the "Glossy Casual" title menu of the asset store, over the city seen from above, with the best score and the controls of the device. "Play" starts the round.
+- **City**: the round starts with the scene. The pause dialog of the asset store (Resume, Restart, Main menu) opens with the pause button, Escape or P, or when the mouse leaves the pointer lock; it stops the scene (time scale 0). At 0:00, the results show the score, with "Play again" and "Main menu".
+
+The game is 720 high and as wide as the screen (project setting "adapt width"). The left HUD stays at the left, the weapon bar, hints and dialogs follow the center, and the touch buttons follow the right edge (Anchor behavior). The weapon and the crosshair layers stay centered.
+
 ## Controls
 
-| Control | Action |
-|---|---|
-| Click | Start the round (the mouse is then locked) |
-| Mouse | Look around |
-| WASD / Space | Move / jump |
-| 1, 2, 3, 4, Q or the mouse wheel | Rocket launcher, cutter, charges, cannon |
-| Left click | Fire a rocket, hold the beam, plant a charge (5 at most), fire the cannon |
-| Right click, F or E | Detonate the charges |
+The controls follow the last device used: a finger on the screen shows the touch controls, a key or a mouse click hides them (global variable `ControlKind`). Touchscreens start with the touch controls.
+
+| Keyboard and mouse | Touch | Action |
+|---|---|---|
+| Mouse (click to lock the pointer) | Drag on the right half | Look around |
+| WASD / Space | Floating joystick on the left half / jump button | Move / jump |
+| 1, 2, 3, 4, Q or the mouse wheel | Tap a weapon of the bar | Rocket launcher, cutter, charges, cannon |
+| Left click | Quick tap on the right half, or the fire button | Fire a rocket, hold the beam, plant a charge (5 at most), fire the cannon |
+| Right click, F or E | Detonate button (shown once a charge is planted) | Detonate the charges |
+| Escape or P | Pause button (top right) | Pause |
+
+The touch controls come from the first person starter: the "Multitouch joystick" extension moves the player, and the "Mouse pointer lock" extension follows the finger that drags on the right half, as it follows the mouse. Holding the fire button keeps firing while the finger slides off it to aim, which is how the cutter cuts.
 
 Scoring: every ton of building brought down is worth 40 points, a wrecked car 750 and a building that loses half its mass 5,000. Hitting quickly builds a chain multiplier (up to x5).
 
@@ -90,11 +101,11 @@ They are stored in the project by the build: run them from the editor's gameplay
 
 | Test | What it checks |
 |---|---|
-| round start | The intro waits for a click, the timer counts down, the player walks, nothing falls before the first shot |
+| round start | The round starts with the scene, a click chooses the mouse controls, the timer counts down, the player walks, nothing falls before the first shot |
 | rocket | One rocket carves a local hole in the hotel and scores; a volley opens the ground floor facade, and the inner columns keep the hotel up |
 | cutter | Dragging the beam cuts a thin glowing slit that splits a brick pier without removing it |
 | charges | 5 charges at most; detonated along the ground floor, they bring down a large part of the Brick Flats |
-| round end | Results screen at 0:00, and a click starts a new round |
+| round end | Results screen at 0:00, and its "Play again" button starts a new round |
 | performance | Charges at the foot of the 12-floor Glass Tower: logic time per frame and draw calls during the collapse |
 | falling glass | The cutter and rockets hit the glass of the collapsing tower: every falling and moving piece stays consistent |
 | bright glint | A piece far brighter than the render target can hold shows as a glint, not a black area |
@@ -102,5 +113,8 @@ They are stored in the project by the build: run them from the editor's gameplay
 | house stairs | The player walks onto the porch, through the front door and up both flights to the upper floor of the house |
 | office stairs | The player walks into the Office Block lobby and climbs the 7 floors to the roof |
 | mill stairs | The player walks in by the open roller door of the Old Mill and climbs to the first floor |
+| title menu | The title menu over the city; on a phone-wide screen the controls card follows the right edge; Enter on "Play" starts the round |
+| touch controls | On a phone-wide screen: a tap fires, the joystick walks, a drag aims without firing, a tap on a weapon chooses it, the held fire button keeps the cutter on; the buttons follow the right edge |
+| pause | Leaving the pointer lock opens the pause dialog and stops the timer; Escape resumes and locks the pointer again; the pause button opens it; "Main menu" goes to the title |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.

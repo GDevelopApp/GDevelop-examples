@@ -110,6 +110,56 @@ def icon_cannon(color=(255, 255, 255, 255)):
     d.rectangle([30, 14, 54, 20], fill=color)                  # sight
     return img
 
+# ---------- touch controls (drawn 4x larger, then reduced: smooth edges) ----------
+def _smooth(draw, size):
+    big = Image.new('RGBA', (size * 4, size * 4), (0, 0, 0, 0))
+    draw(ImageDraw.Draw(big), 4)
+    return big.resize((size, size), Image.LANCZOS)
+
+def round_button(fill, outline, size=160, width=5):
+    return _smooth(lambda d, k: d.ellipse([k * width / 2, k * width / 2, k * (size - width / 2), k * (size - width / 2)],
+                                          fill=fill, outline=outline, width=k * width), size)
+
+def with_icon(base, icon):
+    img = base.copy()
+    img.alpha_composite(icon, ((img.width - icon.width) // 2, (img.height - icon.height) // 2))
+    return img
+
+def icon_jump(size=72, color=(255, 255, 255, 255)):
+    def draw(d, k):
+        d.polygon([(k * 36, k * 8), (k * 66, k * 40), (k * 48, k * 40), (k * 48, k * 64), (k * 24, k * 64),
+                   (k * 24, k * 40), (k * 6, k * 40)], fill=color)
+    return _smooth(draw, size)
+
+def icon_detonate(size=80, color=(255, 255, 255, 255)):
+    import math
+    def draw(d, k):
+        points = []
+        for i in range(20):
+            r = 36 if i % 2 == 0 else 17
+            a = i / 20 * math.tau - math.pi / 2
+            points.append((k * (40 + r * math.cos(a)), k * (40 + r * math.sin(a))))
+        d.polygon(points, fill=(255, 200, 60, 255))
+        d.ellipse([k * 27, k * 27, k * 53, k * 53], fill=color)
+    return _smooth(draw, size)
+
+def pause_button(size=96):
+    def draw(d, k):
+        d.rounded_rectangle([0, 0, k * size - 1, k * size - 1], k * 18, fill=(14, 16, 22, 215),
+                            outline=(255, 255, 255, 120), width=k * 3)
+        d.rounded_rectangle([k * 32, k * 26, k * 43, k * 70], k * 3, fill=(255, 255, 255, 255))
+        d.rounded_rectangle([k * 53, k * 26, k * 64, k * 70], k * 3, fill=(255, 255, 255, 255))
+    return _smooth(draw, size)
+
+def touch_controls():
+    idle = round_button((14, 16, 22, 170), (255, 255, 255, 150))
+    pressed = round_button((232, 76, 36, 235), (255, 255, 255, 210))
+    save(idle, 'touch_button.png')
+    save(pressed, 'touch_button_pressed.png')
+    save(with_icon(round_button((14, 16, 22, 170), (255, 255, 255, 150), 112, 4), icon_jump()), 'touch_jump.png')
+    save(with_icon(round_button((14, 16, 22, 170), (255, 255, 255, 150), 112, 4), icon_detonate()), 'touch_detonate.png')
+    save(pause_button(), 'touch_pause.png')
+
 if __name__ == '__main__':
     random.seed(3)
     save(concrete(), 'concrete.png')
@@ -129,4 +179,5 @@ if __name__ == '__main__':
     save(icon_laser(), 'icon_laser.png')
     save(icon_charge(), 'icon_charge.png')
     save(icon_cannon(), 'icon_cannon.png')
+    touch_controls()
     print(sorted(os.listdir(OUT)))

@@ -2,12 +2,15 @@
 
 Starts from the GDevelop "first person shooter" starter (player controller,
 pointer lock, crosshair, 3D particles, camera shake extensions), then adds the
-city, the Demolition extension (engine2/*.js), the HUD, the scene events and
-the gameplay tests (tests/*.js).
+city, the Demolition extension (engine2/*.js), the HUD, the touch controls,
+the title scene, the scene events and the gameplay tests (tests/*.js).
 
-Models, sounds and particle presets are copied from the GDevelop-assets
-repository: set GDEVELOP_ASSETS to its "assets/public" folder if it is not
-cloned next to GDevelop-examples.
+Models, sounds, particle presets and the title menu and pause dialog are
+copied from the GDevelop-assets repository: set GDEVELOP_ASSETS to its
+"assets/public" folder if it is not cloned next to GDevelop-examples.
+The extensions of the menus and of the touch controls come from the
+GDevelop-extensions repository: set GDEVELOP_EXTENSIONS to its "extensions"
+folder if it is not cloned next to GDevelop-examples.
 """
 import copy, json, os, shutil, sys, uuid
 
@@ -17,6 +20,8 @@ EXAMPLES = os.path.dirname(GAME)
 STARTER = os.path.join(EXAMPLES, 'starting-first-person-shooter')
 ASSETS_SRC = os.environ.get('GDEVELOP_ASSETS') or os.path.join(
     os.path.dirname(os.path.dirname(EXAMPLES)), 'GDevelop-assets', 'assets', 'public')
+EXTENSIONS_SRC = os.environ.get('GDEVELOP_EXTENSIONS') or os.path.join(
+    os.path.dirname(os.path.dirname(EXAMPLES)), 'GDevelop-extensions', 'extensions')
 BASE = os.path.join(STARTER, 'starting-first-person-shooter.json')
 sys.path.insert(0, HERE)
 from glb_bounds import bounds  # noqa: E402
@@ -61,8 +66,9 @@ def copy_asset(src_rel, dst_rel):
     return dst_rel
 
 
-# Starter assets kept: crosshair images and particle glow.
-for f in ['Classic Crosshair Center.png', 'Classic Crosshair Arm.png', 'Classic Crosshair Hit Marker.png', 'LightGlow.png']:
+# Starter assets kept: crosshair images, particle glow, floating joystick.
+for f in ['Classic Crosshair Center.png', 'Classic Crosshair Arm.png', 'Classic Crosshair Hit Marker.png', 'LightGlow.png',
+          'Flat dark joystick border.png', 'Flat dark joystick thumb.png']:
     shutil.copyfile(os.path.join(STARTER, 'assets', f), os.path.join(GAME, 'assets', f))
     add_resource(f, 'assets/' + f, 'image')
 
@@ -99,6 +105,25 @@ for name, f in [('Laser', 'laser_loop.wav'), ('RocketLaunch', 'rocket_launch.wav
 
 for name, src in [('HudFont', 'Open Font License/Roboto-Bold.ttf'), ('TitleFont', 'Open Font License/Goldman-Bold.ttf')]:
     add_resource(name, copy_asset(src, 'assets/fonts/' + os.path.basename(src)), 'font')
+
+# Title menu and pause dialog of the asset store ("Glossy Casual" style): their object, their variants
+# (the look of the menu and of its buttons) and their images and font.
+ui_variants = {}
+
+
+def ui_asset(path):
+    asset = json.load(open(os.path.join(ASSETS_SRC, path)))['objectAssets'][0]
+    folder_rel = os.path.dirname(path)
+    for r in asset['resources']:
+        add_resource(r['name'], copy_asset(os.path.join(folder_rel, r['file']), 'assets/ui/' + r['file']), r['kind'])
+    for v in asset['variants']:
+        ui_variants.setdefault(v['objectType'], {})[v['variant']['name']] = v['variant']
+    return asset['object']
+
+
+TITLE_MENU = ui_asset('Title menus/Glossy Casual UI/Glossy Casual Side Title Menu.asset.json')
+PAUSE_DIALOG = ui_asset('Pause dialogs/Glossy Casual UI/Glossy Casual Pause Dialog.asset.json')
+UI_BUTTON_VARIANT = 'Glossy Casual Red Button'
 
 # ------------------------------------------------------------------ objects
 objects = []
@@ -210,9 +235,10 @@ def text(name, value, size, color='255;255;255', font='HudFont', align='left', b
 
 base_objects = {o['name']: o for o in base['layouts'][0]['objects']}
 
-# Player: the starter's first person controller, keyboard + mouse only.
+# Player: the starter's first person controller: keyboard and mouse, or the joystick of the touch controls
+# (a drag on the right of the screen aims, as the mouse does).
 player = copy.deepcopy(base_objects['Player'])
-player['behaviors'] = [b for b in player['behaviors'] if not b['type'].startswith('SpriteMultitouchJoystick::')]
+player['behaviors'] = [b for b in player['behaviors'] if b['type'] != 'SpriteMultitouchJoystick::FirstPersonMultitouchMapper']
 for b in player['behaviors']:
     if b['type'] == 'Physics3D::PhysicsCharacter3D':
         b.update({'jumpHeight': 130, 'forwardSpeedMax': 380, 'sidewaysSpeedMax': 340, 'forwardAcceleration': 1400,
@@ -325,7 +351,68 @@ text('MessageText', '', 40, color='255;210;80', bold=True, align='center', outli
 text('Popup', '', 26, color='255;255;255', bold=True, outline=True)
 text('TitleText', 'RUBBLE RUSH', 64, font='TitleFont', color='255;120;50', align='center', outline=True)
 text('BodyText', '', 22, align='center')
-text('PromptText', '', 26, color='255;210;80', bold=True, align='center')
+
+
+def anchor(left=0, right=0, top=0, bottom=0):
+    """Anchor behavior: 1 window left/top, 2 window right/bottom, 4 window center."""
+    return {'name': 'Anchor', 'type': 'AnchorBehavior::AnchorBehavior', 'leftEdgeAnchor': left, 'rightEdgeAnchor': right,
+            'topEdgeAnchor': top, 'bottomEdgeAnchor': bottom, 'relativeToOriginalWindowSize': True,
+            'useLegacyBottomAndRightAnchors': False}
+
+
+# The game is as high as 720 and as wide as the screen: what is not on the left follows the center or the right.
+CENTERED = ['SlotPanel', 'SlotIcon', 'KeyBadge', 'KeyText', 'SlotName', 'HintPanel', 'HintText', 'AimText', 'MessageText',
+            'OverlayCard', 'TitleText', 'BodyText']
+for o in objects:
+    if o['name'] in CENTERED:
+        o['behaviors'].append(anchor(left=4))
+for o in objects:
+    if o['name'] == 'OverlayDim':
+        o['behaviors'].append(anchor(left=1, right=2))
+
+# Touch controls (as in the first person starter): a floating joystick where the left thumb touches the screen,
+# a drag on the right of the screen aims, a quick tap fires. The fire button is held for the cutter.
+add_object(copy.deepcopy(base_objects['MovementJoystick']), 'Touch controls')
+button_behaviors = [b for b in base_objects['ShootButton']['behaviors'] if b['type'] != 'ButtonStates::ButtonScaleTween']
+button_tween = next(b for b in base_objects['ShootButton']['behaviors'] if b['type'] == 'ButtonStates::ButtonScaleTween')
+
+
+def touch_button(name, images, scale, extra_behaviors=()):
+    o = sprite(name, images, 'Touch controls')
+    tween = dict(copy.deepcopy(button_tween), IdleScale=scale, FocusedScale=scale * 1.04, PressedScale=scale * 0.92)
+    o['behaviors'] = copy.deepcopy(button_behaviors) + [tween] + list(extra_behaviors) + [anchor(left=2)]
+    return o
+
+
+touch_button('FireButton', [('Idle', 'gen/touch_button.png'), ('Pressed', 'gen/touch_button_pressed.png')], 0.9)
+jump_multitouch = next(b for b in base_objects['JumpButton']['behaviors'] if b['type'] == 'SpriteMultitouchJoystick::MultitouchButton')
+touch_button('JumpButton', [('Idle', 'gen/touch_jump.png')], 0.85, [copy.deepcopy(jump_multitouch)])
+touch_button('DetonateButton', [('Idle', 'gen/touch_detonate.png')], 0.85)
+touch_button('PauseButton', [('Idle', 'gen/touch_pause.png')], 0.7)
+sprite('FireIcon', [('Rocket', 'gen/icon_rocket.png'), ('Cutter', 'gen/icon_laser.png'), ('Charge', 'gen/icon_charge.png'),
+                    ('Cannon', 'gen/icon_cannon.png')], 'Touch controls')
+
+
+def ui_object(asset_object, name, content, behaviors=(), folder_name='Menus'):
+    o = copy.deepcopy(asset_object)
+    o.update({'name': name, 'behaviors': list(behaviors)})
+    o['content'].update(content)
+    o.pop('persistentUuid', None)
+    return add_object(o, folder_name)
+
+
+def ui_button(name, label, folder_name='Menus'):
+    return add_object({'name': name, 'type': 'PanelSpriteButton::PanelSpriteButton', 'variant': UI_BUTTON_VARIANT,
+                       'behaviors': [anchor(left=4)], 'content': {'LabelText': label, 'PressedLabelOffsetY': 0}}, folder_name)
+
+
+# Escape, P, the Start button of a gamepad or the pause button open it. It pauses the scene (time scale 0).
+ui_object(PAUSE_DIALOG, 'PauseDialog', {'TitleText': 'Paused', 'ResumeText': 'Resume', 'RestartText': 'Restart',
+                                        'MainMenuText': 'Main menu', 'MainMenuScene': 'Title', 'ShouldRestartScene': True,
+                                        'ShouldPauseGame': True, 'ShouldOpenWithKeys': True, 'ShouldOpenOnCreation': False},
+          [anchor(left=4)])
+ui_button('PlayAgainButton', 'Play again')
+ui_button('MainMenuButton', 'Main menu')
 
 # ------------------------------------------------------------------ city layout
 BASEZ = 8
@@ -425,6 +512,9 @@ for i in range(26):
     w, h, d = model_sizes['Skyline' + letter]
     inst('Skyline' + letter, math.cos(a) * r - w / 2, math.sin(a) * r - h / 2, 0, angle=random.choice([0, 90, 180, 270]))
 
+# The title scene shows the same streets.
+WORLD_INSTANCES = copy.deepcopy(instances)
+
 # Player starts at the crossroads, looking at the hotel.
 inst('Player', -150, 260, 0, w=50, h=50, d=80, angle=-60)
 
@@ -445,14 +535,15 @@ inst('ScoreText', 186, 56, layer='HUD')
 inst('HudPanel', 24, 108, layer='HUD', w=400, h=36)
 inst('StatsText', 44, 117, layer='HUD')
 inst('ChainText', 28, 156, layer='HUD')
-SLOT_W, SLOT_H, GAP = 150, 96, 10
+# Narrow enough to leave room for the fire button on a 4:3 tablet (960 wide).
+SLOT_W, SLOT_H, GAP = 140, 96, 8
 WEAPONS = [('Rocket', 'Rocket'), ('Cutter', 'Cutter'), ('Charge', 'Charges'), ('Cannon', 'Cannon')]
 x0 = 640 - (len(WEAPONS) * SLOT_W + (len(WEAPONS) - 1) * GAP) / 2
 for k, (anim, label) in enumerate(WEAPONS):
     sx = x0 + k * (SLOT_W + GAP)
     slot_var = [{'name': 'Slot', 'type': 'number', 'value': k + 1}]
     inst('SlotPanel', sx, 600, layer='HUD', w=SLOT_W, h=SLOT_H, variables=slot_var)
-    inst('SlotIcon', sx + 43, 614, layer='HUD', w=64, h=32, variables=slot_var)
+    inst('SlotIcon', sx + (SLOT_W - 64) / 2, 614, layer='HUD', w=64, h=32, variables=slot_var)
     inst('KeyBadge', sx + 8, 606, layer='HUD', w=24, h=24)
     inst('KeyText', sx + 8, 609, layer='HUD', w=24, h=20, variables=slot_var)
     inst('SlotName', sx, 656, layer='HUD', w=SLOT_W, h=30, variables=slot_var)
@@ -460,12 +551,22 @@ inst('HintPanel', 640 - 210, 548, layer='HUD', w=420, h=40)
 inst('HintText', 640 - 210, 557, layer='HUD', w=420, h=30)
 inst('AimText', 664, 322, layer='HUD')
 inst('MessageText', 140, 120, layer='HUD', w=1000, h=60)
-# Overlay (intro and results).
+# Overlay: results of the round.
 inst('OverlayDim', -10, -10, layer='Overlay', w=1300, h=740)
 inst('OverlayCard', 340, 150, layer='Overlay', w=600, h=420)
 inst('TitleText', 290, 175, layer='Overlay', w=700, h=90)
-inst('BodyText', 360, 290, layer='Overlay', w=560, h=200)
-inst('PromptText', 340, 505, layer='Overlay', w=600, h=40)
+inst('BodyText', 360, 270, layer='Overlay', w=560, h=200)
+inst('PlayAgainButton', 400, 490, layer='Overlay', w=230, h=65)
+inst('MainMenuButton', 650, 490, layer='Overlay', w=230, h=65)
+inst('PauseDialog', 640 - 230, 150, layer='UI')
+
+# Touch controls (top-left corners, for 1280x720: the buttons follow the right edge of the screen).
+inst('PauseButton', 1280 - 24 - 67, 24, layer='HUD')
+inst('MovementJoystick', 170, 560, layer='MobileControls')
+inst('FireButton', 1280 - 24 - 144, 720 - 24 - 144, layer='MobileControls')
+inst('FireIcon', 1280 - 24 - 72 - 51, 720 - 24 - 72 - 26, layer='MobileControls', w=102, h=51)
+inst('JumpButton', 1280 - 24 - 72 - 48, 720 - 24 - 144 - 16 - 95, layer='MobileControls')
+inst('DetonateButton', 1280 - 24 - 72 - 48 - 16 - 95, 720 - 24 - 144 - 16 - 95, layer='MobileControls')
 
 # ------------------------------------------------------------------ events DSL
 
@@ -547,6 +648,58 @@ def or_(*cs):
 
 LOCKED = cond('MousePointerLock::isPointerLocked', '', '')
 PLAYING = svar_is('State', 'playing')
+KEYBOARD = svar_is('ControlKind', 'Keyboard')
+TOUCH = svar_is('ControlKind', 'Touch')
+PAUSED = cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '')
+NOT_PAUSED = cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '', inverted=True)
+
+
+def cursor_on(obj, inverted=False):
+    return cond('IsCursorOnObject', obj, '', '', '', inverted=inverted)
+
+
+def button(obj, condition='IsPressed', inverted=False):
+    return cond('ButtonStates::ButtonFSM::' + condition, obj, 'ButtonFSM', '', inverted=inverted)
+
+
+def and_(*cs):
+    return cond('BuiltinCommonInstructions::And', sub=list(cs))
+
+
+def scene_change(name):
+    return act('Scene', '', '"%s"' % name, '')
+
+
+# The last device used chooses the controls: "Touch" after a finger touches the screen, "Keyboard" after a key
+# or a mouse click (touches stop the mouse events that browsers send after them).
+CONTROL_KIND_JS = '''const input = runtimeScene.getGame().getInputManager();
+const controlKind = runtimeScene.getGame().getVariables().get('ControlKind');
+const startedTouches = input.getStartedTouchIdentifiers();
+if (startedTouches.some((id) => id !== gdjs.InputManager.MOUSE_TOUCH_ID)) {
+  controlKind.setString('Touch');
+} else if (input.anyKeyPressed() || startedTouches.includes(gdjs.InputManager.MOUSE_TOUCH_ID)) {
+  controlKind.setString('Keyboard');
+}
+'''
+
+
+def control_kind_at_start():
+    return [
+        comment('Touch controls on touchscreens, until a key or a mouse button is pressed.'),
+        ev([cond('DepartScene', ''), svar_is('ControlKind', '')], [], [
+            ev([cond('SystemInfo::HasTouchScreen', '')], [set_svar('ControlKind', 'Touch')]),
+            ev([cond('SystemInfo::HasTouchScreen', '', inverted=True)], [set_svar('ControlKind', 'Keyboard')]),
+        ]),
+        js(CONTROL_KIND_JS),
+    ]
+
+
+WEAPON_HINTS = {
+    'Keyboard': ['CLICK  to fire a rocket', 'HOLD CLICK  and drag to cut through walls',
+                 'CLICK  plant a charge  -  RIGHT CLICK / F  detonate', 'CLICK  to punch through a wall'],
+    'Touch': ['TAP  to fire a rocket', 'HOLD FIRE  and drag to cut through walls',
+              'TAP  plant a charge  -  BLAST BUTTON  detonate', 'TAP  to punch through a wall'],
+}
 
 events = [
     comment('Rubble Rush: tear the city down before the time runs out. The destruction itself (blocks, '
@@ -556,54 +709,92 @@ events = [
             D('Reset'),
             D('BuildCity', '"CityLayout"'),
             D('RegisterCars', '"' + ','.join(n for n, _ in CARS) + '"'),
-            set_svar('State', 'intro'),
+            set_svar('State', 'playing'),
             set_var('Weapon', '1'),
-            act('ActivateBehavior', 'Player', 'Shooter3DKeyboardMapper', 'no'),
-            act('ShowLayer', '', '"Overlay"'),
-            act('HideLayer', '', '"HUD"'),
-            act('HideLayer', '', '"Gun Layer"'),
-            act('HideLayer', '', '"Crosshair Layer"'),
+            act('HideLayer', '', '"Overlay"'),
             act('Cache', 'ViewCutter'),
             act('Cache', 'ViewCharge'),
             act('Cache', 'ViewCannon'),
             act('Cache', 'Boundary'),
+            act('Cache', 'MovementJoystick'),
+            act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::ActivateControl', 'MovementJoystick', '', ''),
             act('CameraShake::SetLayerShakable', '', 'yes', '"Gun Layer"', ''),
             act('CameraShake::SetLayerShakable', '', 'yes', '"Crosshair Layer"', ''),
             act('CameraShake::SetLayerZoomAmplitude', '', '1.5', '"Gun Layer"', ''),
             act('CameraShake::SetLayerZoomAmplitude', '', '2', '"Crosshair Layer"', ''),
-            set_text('TitleText', '"RUBBLE RUSH"'),
-            set_text('BodyText', '"Tear the city block down in 3 minutes." + NewLine() + "Every ton of rubble scores, a fast chain multiplies"'
-                     ' + NewLine() + "the points, a toppled building pays big." + NewLine() + "" + NewLine() + "'
-                     'WASD move   SPACE jump   1 2 3 4 / Q weapons"'),
-            set_text('PromptText', '"CLICK TO START"'),
-        ]),
-        ev([svar_is('State', 'intro'), or_(cond('MouseButtonReleased', '', 'Left'), cond('KeyPressed', '', 'Return'),
-                                           cond('KeyPressed', '', 'Space'))], [
-            set_svar('State', 'playing'),
-            act('HideLayer', '', '"Overlay"'),
-            act('ShowLayer', '', '"HUD"'),
-            act('ShowLayer', '', '"Gun Layer"'),
-            act('ShowLayer', '', '"Crosshair Layer"'),
-            act('ActivateBehavior', 'Player', 'Shooter3DKeyboardMapper', 'yes'),
-            act('MousePointerLock::RequestPointerLock', '', ''),
             act('ResetTimer', '', '"Round"'),
             act('ResetTimer', '', '"RocketCooldown"'),
             act('ResetTimer', '', '"CannonCooldown"'),
             act('ResetTimer', '', '"LockClick"'),
         ]),
     ]),
-    group('Menu camera', [
-        comment('Behind the intro and the results, the camera circles above the city.'),
-        ev([cond('StringVariable', 'State', '!=', '"playing"')], [D('OrbitCamera')]),
+    group('Controls', control_kind_at_start() + [
+        comment('Show the touch controls or the keys of the weapons when the controls change.'),
+        ev([cond('StringVariable', 'ControlKind', '!=', 'ShownControlKind')],
+           [act('SetStringVariable', 'ShownControlKind', '=', 'ControlKind')], [
+            ev([TOUCH], [act('ShowLayer', '', '"MobileControls"'), act('Cache', 'KeyBadge'), act('Cache', 'KeyText'),
+                         act('ActivateBehavior', 'JumpButton', 'MultitouchButton', 'yes'),
+                         act('ActivateBehavior', 'FireButton', 'ButtonFSM', 'yes'),
+                         act('ActivateBehavior', 'DetonateButton', 'ButtonFSM', 'yes')]),
+            ev([KEYBOARD], [act('HideLayer', '', '"MobileControls"'), act('Montre', 'KeyBadge', ''), act('Montre', 'KeyText', ''),
+                            act('ActivateBehavior', 'JumpButton', 'MultitouchButton', 'no'),
+                            act('ActivateBehavior', 'FireButton', 'ButtonFSM', 'no'),
+                            act('ActivateBehavior', 'DetonateButton', 'ButtonFSM', 'no')]),
+        ]),
+        comment('Touch: the left thumb moves with a floating joystick, the right one aims by dragging (the pointer lock '
+                'extension follows the finger) and fires with a quick tap. A tap on a weapon of the bar chooses it.'),
+        ev([TOUCH, PLAYING, NOT_PAUSED, cursor_on('PauseButton', inverted=True)], [], [
+            ev([cond('HasAnyTouchOrMouseStarted', ''), cursor_on('SlotPanel')],
+               [set_var('Weapon', 'SlotPanel.Variable(Slot)')]),
+            ev([cursor_on('SlotPanel', inverted=True)], [], [
+                ev([cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'MovementJoystick', '"Left"', '')],
+                   [act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::TeleportAndPress', 'MovementJoystick', '')]),
+                ev([cond('HasAnyTouchOrMouseStarted', ''),
+                    cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'MovementJoystick', '"Left"', '', inverted=True)],
+                   [act('MousePointerLock::RequestPointerLock', '', '')], [
+                    ev([cond('SpriteMultitouchJoystick::MultitouchButton::IsPressed', 'JumpButton', 'MultitouchButton', '', inverted=True),
+                        button('FireButton', inverted=True), button('DetonateButton', inverted=True)], [
+                        set_var('TapTouchId', 'StartedTouchOrMouseId(0)'),
+                        set_var('TapStartX', 'TouchX(TapTouchId, "MobileControls", 0)'),
+                        set_var('TapStartY', 'TouchY(TapTouchId, "MobileControls", 0)'),
+                        act('ResetTimer', '', '"TapTouch"'),
+                    ]),
+                ]),
+            ]),
+        ]),
+        comment('A quick tap that does not move fires. Dragging only aims.'),
+        ev([cond('HasTouchEnded', '', 'TapTouchId')], [], [
+            ev([cond('CompareTimer', '', '"TapTouch"', '<', '0.25'),
+                cond('BuiltinCommonInstructions::CompareNumbers', 'DistanceBetweenPositions(TapStartX, TapStartY, '
+                     'TouchX(TapTouchId, "MobileControls", 0), TouchY(TapTouchId, "MobileControls", 0))', '<', '30')],
+               [act('SetBooleanVariable', 'TapShot', 'True', '')]),
+            ev([], [set_var('TapTouchId', '0')]),
+        ]),
+        comment('Keyboard and mouse: a click locks the pointer for mouse-look. That click does not fire.'),
+        ev([KEYBOARD, PLAYING, NOT_PAUSED, cond('MouseButtonPressed', '', 'Left'), cursor_on('PauseButton', inverted=True),
+            cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
+           [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
+    ]),
+    group('Pause', [
+        comment('The pause button, Escape or P open the pause dialog. Escape first leaves the pointer lock: leaving '
+                'it during the round pauses the game too.'),
+        ev([PLAYING, button('PauseButton', 'IsClicked')], [act('PauseMenu::PauseDialog::Toggle', 'PauseDialog', '')]),
+        ev([KEYBOARD, PLAYING, NOT_PAUSED, cond('BooleanVariable', 'WasLocked', 'True', ''),
+            cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
+           [act('PauseMenu::PauseDialog::Open', 'PauseDialog', '')]),
+        ev([], [act('SetBooleanVariable', 'WasLocked', 'False', '')]),
+        ev([KEYBOARD, LOCKED], [act('SetBooleanVariable', 'WasLocked', 'True', '')]),
+        ev([cond('PauseMenu::PauseDialog::WasOpened', 'PauseDialog', '')],
+           [act('MousePointerLock::ExitPointerLock', '', ''), D('SetCutterActive', 'no'),
+            act('SetBooleanVariable', 'WasLocked', 'False', '')]),
+        ev([cond('PauseMenu::PauseDialog::WasResumed', 'PauseDialog', ''), KEYBOARD],
+           [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
     ]),
     group('Round timer', [
         ev([PLAYING], [set_var('TimeLeft', 'max(0, RoundDuration - TimerElapsedTime("Round"))')]),
         ev([PLAYING, var_is('TimeLeft', '<=', '0')], [set_svar('State', 'over')]),
     ]),
     group('Weapons', [
-        comment('The pointer is locked by a click: that click does not fire.'),
-        ev([PLAYING, cond('MouseButtonPressed', '', 'Left'), cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
-           [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
         ev([PLAYING, or_(key_just('Num1'), key_just('Numpad1'))], [set_var('Weapon', '1')]),
         ev([PLAYING, or_(key_just('Num2'), key_just('Numpad2'))], [set_var('Weapon', '2')]),
         ev([PLAYING, or_(key_just('Num3'), key_just('Numpad3'))], [set_var('Weapon', '3')]),
@@ -611,7 +802,12 @@ events = [
         ev([PLAYING, or_(key_just('q'), cond('IsMouseWheelScrollingDown', ''))], [set_var('Weapon', 'mod(Weapon, 4) + 1')]),
         ev([PLAYING, cond('IsMouseWheelScrollingUp', '')], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
         ev([], [D('SetCutterActive', 'no')]),
-        ev([PLAYING, LOCKED, cond('CompareTimer', '', '"LockClick"', '>=', '0.2'), cond('MouseButtonPressed', '', 'Left')], [], [
+        comment('Fire with the mouse (pointer locked), the fire button of the touch controls (held: it keeps firing '
+                'while the finger drags away to aim) or a quick tap.'),
+        ev([PLAYING, NOT_PAUSED, or_(
+                and_(KEYBOARD, LOCKED, cond('CompareTimer', '', '"LockClick"', '>=', '0.2'), cond('MouseButtonPressed', '', 'Left')),
+                and_(TOUCH, or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))),
+                and_(TOUCH, cond('BooleanVariable', 'TapShot', 'True', '')))], [], [
             ev([var_is('Weapon', '=', '1'), cond('CompareTimer', '', '"RocketCooldown"', '>=', '0.7')],
                [act('ResetTimer', '', '"RocketCooldown"'), D('FireRocket')]),
             ev([var_is('Weapon', '=', '2')], [D('SetCutterActive', 'yes')]),
@@ -619,13 +815,16 @@ events = [
             ev([var_is('Weapon', '=', '4'), cond('CompareTimer', '', '"CannonCooldown"', '>=', '0.45')],
                [act('ResetTimer', '', '"CannonCooldown"'), D('FireCannon')]),
         ]),
-        ev([PLAYING, LOCKED, var_is('Weapon', '=', '3'),
-            or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'), cond('KeyPressed', '', 'e')), ONCE],
+        ev([PLAYING, NOT_PAUSED, var_is('Weapon', '=', '3'), or_(
+                and_(KEYBOARD, LOCKED, or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'),
+                                           cond('KeyPressed', '', 'e'))),
+                and_(TOUCH, button('DetonateButton'))), ONCE],
            [D('DetonateCharges')]),
+        ev([], [act('SetBooleanVariable', 'TapShot', 'False', '')]),
     ]),
     group('Destruction', [
         comment('Physics, blasts and collapses (Demolition extension).'),
-        ev([cond('StringVariable', 'State', '!=', '"intro"')], [D('Update')]),
+        ev([], [D('Update')]),
         ev([], [set_var('Shake', 'Demolition::TakeShake()')]),
         ev([var_is('Shake', '>', '0.05')], [act('CameraShake::ShakeCamera', '', '0.12 + Shake * 0.5', '0', '0.25', '')]),
         comment('Values read by the HUD and the gameplay tests.'),
@@ -659,16 +858,25 @@ events = [
         ev([cond('NumberObjectVariable', 'SlotName', 'Slot', '=', '3')],
            [set_text('SlotName', '"Charges " + ToString(Demolition::ChargesCount()) + "/5"')]),
     ] + [
-        ev([var_is('Weapon', '=', str(k + 1))], [set_text('HintText', '"%s"' % hint)] +
-           [act('Montre', m, '') if m == VIEW_MODELS[k] else act('Cache', m) for m in VIEW_MODELS])
-        for k, hint in enumerate(['CLICK  to fire a rocket', 'HOLD CLICK  and drag to cut through walls',
-                                  'CLICK  plant a charge  -  RIGHT CLICK / F  detonate', 'CLICK  to punch through a wall'])
+        ev([var_is('Weapon', '=', str(k + 1))],
+           [act('SetAnimationName', 'FireIcon', '"%s"' % WEAPONS[k][0])] +
+           [act('Montre', m, '') if m == VIEW_MODELS[k] else act('Cache', m) for m in VIEW_MODELS],
+           [ev([svar_is('ControlKind', kind)], [set_text('HintText', '"%s"' % WEAPON_HINTS[kind][k])]) for kind in WEAPON_HINTS])
+        for k in range(len(WEAPONS))
     ] + [
-        ev([PLAYING, cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
+        ev([KEYBOARD, PLAYING, cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
            [set_text('HintText', '"CLICK  to aim with the mouse"')]),
         ev([cond('Demolition::AimDistance', '', '>=', '0', '')],
            [set_text('AimText', 'ToString(round(Demolition::AimDistance() / 50)) + " m"')]),
         ev([cond('Demolition::AimDistance', '', '<', '0', '')], [set_text('AimText', '""')]),
+        comment('Touch controls: the fire button shows the weapon, the detonator shows once a charge is planted.'),
+        ev([TOUCH], [act('MettreXY', 'FireIcon', '=', 'FireButton.CenterX() - FireIcon.Width() / 2',
+                         '=', 'FireButton.CenterY() - FireIcon.Height() / 2')]),
+        ev([or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))], [act('SetAnimationName', 'FireButton', '"Pressed"')]),
+        ev([button('FireButton', inverted=True), button('FireButton', 'IsPressedOutside', inverted=True)],
+           [act('SetAnimationName', 'FireButton', '"Idle"')]),
+        ev([var_is('Weapon', '=', '3'), cond('Demolition::ChargesCount', '', '>', '0', '')], [act('Montre', 'DetonateButton', '')]),
+        ev([or_(var_is('Weapon', '!=', '3'), cond('Demolition::ChargesCount', '', '=', '0', ''))], [act('Cache', 'DetonateButton')]),
         comment('First person weapon: recoil kick.'),
         ev([], [act('Scene3D::Base3DBehavior::SetZ', 'ViewRocket', 'Object3D', '=', '-100 + Demolition::Recoil() * 45'),
                 act('Scene3D::Base3DBehavior::SetZ', 'ViewCutter', 'Object3D', '=', '-100 + Demolition::Recoil() * 12'),
@@ -677,15 +885,22 @@ events = [
         ev([], [D('ShowPopups', '"Popup"', '"HUD"')]),
     ]),
     group('End of the round', [
+        comment('Behind the results, the camera circles above the city.'),
+        ev([svar_is('State', 'over')], [D('OrbitCamera')]),
         ev([svar_is('State', 'over'), ONCE], [
             D('SetCutterActive', 'no'),
+            # No pause during the results: Escape goes back to the title.
+            act('PauseMenu::PauseDialog::Close', 'PauseDialog', ''),
+            act('Delete', 'PauseDialog', ''),
             act('ActivateBehavior', 'Player', 'Shooter3DKeyboardMapper', 'no'),
+            act('ActivateBehavior', 'Player', 'Shooter3DMultitouchMapper', 'no'),
             act('MousePointerLock::ExitPointerLock', '', ''),
             D('SaveBestScore', '"RubbleRush"'),
             act('ShowLayer', '', '"Overlay"'),
             act('HideLayer', '', '"HUD"'),
             act('HideLayer', '', '"Gun Layer"'),
             act('HideLayer', '', '"Crosshair Layer"'),
+            act('HideLayer', '', '"MobileControls"'),
             act('ResetTimer', '', '"Results"'),
             set_text('TitleText', '"TIME\'S UP"'),
             set_text('BodyText', '"SCORE  " + Demolition::FormatNumber(Score) + "" + NewLine() + "BEST  " + '
@@ -693,13 +908,38 @@ events = [
                      'ToString(BuildingsDown) + " / " + ToString(Demolition::BuildingsTotal()) + "" + NewLine() + "Tons of rubble  " + '
                      'ToString(round(Tons)) + "" + NewLine() + "Cars wrecked  " + ToString(Demolition::CarsWrecked()) + '
                      '"" + NewLine() + "Longest chain  " + ToString(Demolition::BestChain())'),
-            set_text('PromptText', '"CLICK TO PLAY AGAIN"'),
         ]),
-        ev([svar_is('State', 'over'), cond('CompareTimer', '', '"Results"', '>=', '1'),
-            or_(cond('MouseButtonReleased', '', 'Left'), cond('KeyPressed', '', 'r'), cond('KeyPressed', '', 'Return'))],
-           [act('Scene', '', '"City"', '')]),
+        ev([svar_is('State', 'over'), cond('CompareTimer', '', '"Results"', '>=', '1')], [], [
+            ev([or_(cond('PanelSpriteButton::PanelSpriteButton::IsClicked', 'PlayAgainButton', ''),
+                    cond('KeyPressed', '', 'r'), cond('KeyPressed', '', 'Return'))], [scene_change('City')]),
+            ev([or_(cond('PanelSpriteButton::PanelSpriteButton::IsClicked', 'MainMenuButton', ''),
+                    cond('KeyPressed', '', 'Escape'))], [scene_change('Title')]),
+        ]),
     ]),
 ]
+
+# ------------------------------------------------------------------ title scene events
+title_events = [
+    comment('Title screen: the menu on the left, the city seen from above behind it. "Play" starts the round.'),
+    ev([cond('DepartScene', '')], [
+        D('Reset'),
+        D('BuildCity', '"CityLayout"'),
+        act('TitleMenu::TitleMenu::SetFooter', 'Menu',
+            '"BEST SCORE  " + Demolition::FormatNumber(Demolition::SavedBestScore("RubbleRush"))', ''),
+    ]),
+    ev([], [D('OrbitCamera')]),
+] + control_kind_at_start() + [
+    ev([KEYBOARD], [set_text('HowToText', '"WASD  move     SPACE  jump" + NewLine() + "MOUSE  aim     CLICK  fire" + '
+                                         'NewLine() + "1 2 3 4  /  Q  /  WHEEL  weapons" + NewLine() + "ESC  pause"')]),
+    ev([TOUCH], [set_text('HowToText', '"LEFT THUMB  move" + NewLine() + "RIGHT THUMB  drag to aim, tap to fire" + '
+                                      'NewLine() + "FIRE  hold it for the cutter" + NewLine() + "Tap a weapon to choose it"')]),
+    comment('With the mouse, the click on "Play" already locks the pointer for the round.'),
+    ev([cond('TitleMenu::TitleMenu::WasPlayClicked', 'Menu', '')], [], [
+        ev([KEYBOARD], [act('MousePointerLock::RequestPointerLock', '', '')]),
+        ev([], [scene_change('City')]),
+    ]),
+]
+
 
 # ------------------------------------------------------------------ extension
 ENGINE_DIR = os.path.join(HERE, 'engine2')
@@ -790,6 +1030,9 @@ for name, desc, expr in [
 ]:
     ext_functions.append(func(name, 'ExpressionAndCondition', desc, desc + '.', ret(expr), sentence='the ' + desc.lower(),
                               expression_type='expression'))
+ext_functions.append(func('SavedBestScore', 'Expression', 'Saved best score', 'Best score saved with a storage key.',
+                          ret('world.loadBestScore(eventsFunctionContext.getArgument("Key"))'),
+                          [param('Key', 'string', 'Storage key')], expression_type='expression'))
 for name, desc, expr, params in [
     ('Message', 'Big message of the last event', 'world.lastMessage', []),
     ('FormatTime', 'Time as m:ss', '(() => { const s = Math.max(0, Math.ceil(eventsFunctionContext.getArgument("Seconds"))); '
@@ -815,7 +1058,25 @@ extension = {
 
 # ------------------------------------------------------------------ assemble
 keep_ext = ['PhysicsCharacter3DKeyMapper', 'MousePointerLock', 'ParticleEmitter3D', 'CameraShake', 'Crosshair']
-project['eventsFunctionsExtensions'] = [e for e in base['eventsFunctionsExtensions'] if e['name'] in keep_ext] + [extension]
+
+
+def load_extension(name):
+    for sub in ('reviewed', 'community'):
+        path = os.path.join(EXTENSIONS_SRC, sub, name + '.json')
+        if os.path.exists(path):
+            return json.load(open(path))
+    raise FileNotFoundError(name + ' extension not found in ' + EXTENSIONS_SRC)
+
+
+# Touch controls, title menu and pause dialog, with the variants of the menus and of their buttons.
+store_ext = [load_extension(n) for n in ['SpriteMultitouchJoystick', 'ButtonStates', 'Gamepads', 'PanelSpriteButton',
+                                         'PauseMenu', 'TitleMenu']]
+for e in store_ext:
+    for o in e.get('eventsBasedObjects', []):
+        variants = ui_variants.get(e['name'] + '::' + o['name'], {})
+        o['variants'] = o.get('variants', []) + [variants[n] for n in sorted(variants)]
+project['eventsFunctionsExtensions'] = ([e for e in base['eventsFunctionsExtensions'] if e['name'] in keep_ext] +
+                                       store_ext + [extension])
 project['resources'] = {'resources': resources, 'resourceFolders': []}
 project['properties']['name'] = 'Rubble Rush'
 project['properties']['description'] = 'Tear a city block down in three minutes with rockets, a cutter and demolition charges.'
@@ -824,7 +1085,13 @@ project['properties']['templateSlug'] = ''
 project['properties']['projectUuid'] = '9776a0bf-ef05-4033-bf8b-6b5b1941f8e6'
 project['properties']['packageName'] = 'com.example.rubblerush'
 project['properties']['antialiasingMode'] = 'MSAA'
-project['firstLayout'] = 'City'
+# The game is 720 high and as wide as the screen (phones, tablets and monitors).
+project['properties']['sizeOnStartupMode'] = 'adaptWidth'
+project['properties']['adaptGameResolutionAtRuntime'] = True
+project['properties']['orientation'] = 'landscape'
+project['firstLayout'] = 'Title'
+# "Touch" or "Keyboard": the controls shown, from the last device used.
+project['variables'] = [{'name': 'ControlKind', 'type': 'string', 'value': ''}]
 project['tests'] = []
 
 scene = copy.deepcopy(base['layouts'][0])
@@ -853,10 +1120,12 @@ def to_variable(name, value):
     return {'name': name, 'type': 'number', 'value': value}
 
 
-scene['variables'] = [var('State', 'string', 'intro'), var('Weapon', 'number', 1), var('RoundDuration', 'number', 180),
+scene['variables'] = [var('State', 'string', 'playing'), var('Weapon', 'number', 1), var('RoundDuration', 'number', 180),
                       var('TimeLeft', 'number', 180), var('Shake', 'number', 0), var('Score', 'number', 0),
                       var('BuildingsDown', 'number', 0), var('Tons', 'number', 0),
-                      to_variable('CityLayout', city_layout)]
+                      var('ShownControlKind', 'string', ''), var('WasLocked', 'boolean', False),
+                      var('TapShot', 'boolean', False), var('TapTouchId', 'number', 0), var('TapStartX', 'number', 0),
+                      var('TapStartY', 'number', 0), to_variable('CityLayout', city_layout)]
 scene['variables'][-1]['persistentUuid'] = uid()
 
 # Layers: 3D world, first person weapon, crosshair, HUD, overlay.
@@ -887,33 +1156,76 @@ world_layer['effects'].append({'effectType': 'Scene3D::ToneMapping', 'name': 'To
 world_layer['camera3DFarPlaneDistance'] = 12000
 world_layer['camera3DFieldOfView'] = 70
 world_layer['camera3DNearPlaneDistance'] = 2
-layers = [l for l in layers if l['name'] != 'MobileControls']
-for name in ['HUD', 'Overlay']:
-    l = copy.deepcopy(layers[1])
+
+
+def ui_layer(name):
+    l = copy.deepcopy(base['layouts'][0]['layers'][1])
     l['name'] = name
     l['effects'] = []
-    layers.append(l)
-scene['layers'] = layers
+    return l
+
+
+by_name = {l['name']: l for l in layers}
+# The weapon and the crosshair stay at the center of the screen, whatever its width.
+for name in ['Gun Layer', 'Crosshair Layer']:
+    by_name[name]['defaultCameraBehavior'] = 'do-nothing'
+scene['layers'] = [world_layer, by_name['Crosshair Layer'], by_name['Gun Layer'], ui_layer('HUD'), by_name['MobileControls'],
+                   ui_layer('Overlay'), ui_layer('UI')]
 # Physics: 44 scene units per meter, as the destructible pieces.
 for b in scene['behaviorsSharedData']:
     if b['type'] == 'Physics3D::Physics3DBehavior':
         b['worldScale'] = 44
 scene['behaviorsSharedData'] = [b for b in scene['behaviorsSharedData']
-                                if not b['type'].startswith(('SpriteMultitouchJoystick', 'ButtonStates'))]
+                                if b['type'] != 'SpriteMultitouchJoystick::FirstPersonMultitouchMapper']
+scene['behaviorsSharedData'].append({'name': 'Anchor', 'type': 'AnchorBehavior::AnchorBehavior'})
 
-# Objects folders.
-children = []
-folders = {}
-for fname, oname in folder:
-    if fname is None:
-        children.append({'objectName': oname})
-    else:
-        if fname not in folders:
-            folders[fname] = {'folderName': fname, 'children': []}
-            children.append(folders[fname])
-        folders[fname]['children'].append({'objectName': oname})
-scene['objectsFolderStructure'] = {'folderName': '__ROOT', 'children': children}
-project['layouts'] = [scene]
+
+def folder_structure(folder_list):
+    children = []
+    folders = {}
+    for fname, oname in folder_list:
+        if fname is None:
+            children.append({'objectName': oname})
+        else:
+            if fname not in folders:
+                folders[fname] = {'folderName': fname, 'children': []}
+                children.append(folders[fname])
+            folders[fname]['children'].append({'objectName': oname})
+    return {'folderName': '__ROOT', 'children': children}
+
+
+scene['objectsFolderStructure'] = folder_structure(folder)
+
+# Title scene: the same streets and buildings, seen from above, behind the title menu.
+city_objects, city_folder, city_instances = objects, folder, instances
+objects, folder, instances = [], [], []
+title_instances = [i for i in WORLD_INSTANCES if i['name'] != 'Boundary']
+title_object_names = {i['name'] for i in title_instances}
+for fname, oname in city_folder:
+    if oname in title_object_names or oname.startswith('MaterialPalette'):
+        o = copy.deepcopy(next(o for o in city_objects if o['name'] == oname))
+        o['persistentUuid'] = uid()
+        add_object(o, fname)
+for i in title_instances:
+    instances.append(dict(copy.deepcopy(i), persistentUuid=uid(), zOrder=len(instances) + 1))
+ui_object(TITLE_MENU, 'Menu', {'TitleText': 'RUBBLE RUSH', 'SubtitleText': 'Bring the block down in 3 minutes',
+                               'FooterText': 'BEST SCORE  0', 'PlayText': 'Play', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': '',
+                               'CreditsText': '', 'QuitText': '', 'PlayScene': '', 'ShouldShowOnCreation': True})
+panel('HowToPanel', 'gen/ui_panel.png', 18, 'Menus')['behaviors'].append(anchor(left=2))
+text('HowToTitle', 'HOW TO PLAY', 16, color='255;176;140', folder_name='Menus')['behaviors'].append(anchor(left=2))
+text('HowToText', '', 19, folder_name='Menus')['behaviors'].append(anchor(left=2))
+inst('Menu', 56, 211, layer='UI')
+inst('HowToPanel', 1280 - 24 - 440, 720 - 24 - 172, layer='UI', w=440, h=172)
+inst('HowToTitle', 1280 - 24 - 440 + 22, 720 - 24 - 172 + 18, layer='UI')
+inst('HowToText', 1280 - 24 - 440 + 22, 720 - 24 - 172 + 46, layer='UI', w=400, h=120)
+title_scene = copy.deepcopy(scene)
+title_scene.update({'name': 'Title', 'mangledName': 'Title', 'objects': objects, 'instances': instances,
+                    'events': title_events, 'objectsGroups': [],
+                    'objectsFolderStructure': folder_structure(folder), 'layers': [world_layer, ui_layer('UI')],
+                    'variables': [to_variable('CityLayout', city_layout)]})
+title_scene['variables'][0]['persistentUuid'] = uid()
+objects, folder, instances = city_objects, city_folder, city_instances
+project['layouts'] = [title_scene, scene]
 project['externalLayouts'] = []
 project['externalEvents'] = []
 
@@ -931,4 +1243,4 @@ if os.path.isdir(tests_dir):
 out = os.path.join(GAME, '3d-rubble-rush.json')
 json.dump(project, open(out, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
 print('Wrote', out, '-', len(objects), 'objects,', len(instances), 'instances,', len(resources), 'resources,',
-      len(BUILDINGS), 'buildings')
+      len(BUILDINGS), 'buildings,', len(title_scene['objects']), 'objects in the title scene')

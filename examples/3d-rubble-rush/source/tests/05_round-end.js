@@ -1,4 +1,4 @@
-// When the timer reaches 0, the results screen shows the score; a click starts a new round.
+// When the timer reaches 0, the results screen shows the score; its buttons start a new round or go to the title.
 await harness.goToScene('City');
 await harness.stepFrames(5);
 harness.setMouseButtonPressed(true); await harness.stepFrames(1);
@@ -17,7 +17,12 @@ harness.assert(title.getText() === "TIME'S UP", 'the results screen is shown');
 harness.assert(body.getText().indexOf('SCORE') === 0, 'the results show the score');
 await harness.takeScreenshot('results');
 await harness.stepFrames(65);
-harness.setMouseButtonPressed(true); await harness.stepFrames(1);
+// "Play again" (the left button of the results).
+const playAgain = scene.getObjects('PlayAgainButton')[0];
+harness.setMousePosition(playAgain.getCenterXInScene(), playAgain.getCenterYInScene(), 'Overlay');
+await harness.stepFrames(2);
+harness.setMouseButtonPressed(true); await harness.stepFrames(2);
 harness.setMouseButtonPressed(false); await harness.stepFrames(10);
-harness.assert(harness.getSceneVariable('State').value === 'intro', 'a click restarts the scene');
+harness.assert(harness.getSceneName() === 'City' && harness.getCurrentRuntimeScene() !== scene, '"Play again" restarts the scene');
+harness.assert(harness.getSceneVariable('State').value === 'playing', 'a new round starts');
 harness.assert(harness.getSceneVariable('Score').value === 0, 'the score is reset');
