@@ -13429,14 +13429,21 @@
                   "conditions": [
                     {
                       "type": {
-                        "value": "IsCursorOnObject",
-                        "inverted": true
+                        "value": "BuiltinCommonInstructions::Not"
                       },
-                      "parameters": [
-                        "SlotPanel",
-                        "",
-                        "",
-                        ""
+                      "parameters": [],
+                      "subInstructions": [
+                        {
+                          "type": {
+                            "value": "IsCursorOnObject"
+                          },
+                          "parameters": [
+                            "SlotPanel",
+                            "",
+                            "",
+                            ""
+                          ]
+                        }
                       ]
                     }
                   ],
@@ -14033,6 +14040,106 @@
                   "parameters": [
                     "",
                     "\"LockClick\""
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "BuiltinCommonInstructions::Group",
+          "name": "First person camera",
+          "source": "",
+          "creationTime": 0,
+          "colorR": 66,
+          "colorG": 105,
+          "colorB": 160,
+          "events": [
+            {
+              "type": "BuiltinCommonInstructions::Comment",
+              "color": {
+                "b": 109,
+                "g": 230,
+                "r": 255,
+                "textB": 0,
+                "textG": 0,
+                "textR": 0
+              },
+              "comment": "The camera looks through the eyes of the player every frame. The mouse-look behavior only moves it while the pointer is locked: without this, the camera would stay behind while the player walks with the joystick (the finger only \"locks\" the pointer while it drags to aim), or with the keys when the browser refuses to lock the pointer again (just after Escape left the lock)."
+            },
+            {
+              "type": "BuiltinCommonInstructions::Standard",
+              "conditions": [
+                {
+                  "type": {
+                    "value": "StringVariable"
+                  },
+                  "parameters": [
+                    "State",
+                    "!=",
+                    "\"over\""
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "type": {
+                    "value": "CenterCameraOnObject"
+                  },
+                  "parameters": [
+                    "",
+                    "Player",
+                    "",
+                    "\"\"",
+                    ""
+                  ]
+                },
+                {
+                  "type": {
+                    "value": "Scene3D::SetCameraZ"
+                  },
+                  "parameters": [
+                    "",
+                    "=",
+                    "Player.Object3D::Z() + Player.Object3D::Depth()",
+                    "\"\"",
+                    ""
+                  ]
+                },
+                {
+                  "type": {
+                    "value": "Scene3D::SetCameraRotationX"
+                  },
+                  "parameters": [
+                    "",
+                    "=",
+                    "90 - Player.Object3D::RotationY()",
+                    "\"\"",
+                    ""
+                  ]
+                },
+                {
+                  "type": {
+                    "value": "Scene3D::SetCameraRotationY"
+                  },
+                  "parameters": [
+                    "",
+                    "=",
+                    "Player.Object3D::RotationX()",
+                    "\"\"",
+                    ""
+                  ]
+                },
+                {
+                  "type": {
+                    "value": "SetCameraAngle"
+                  },
+                  "parameters": [
+                    "",
+                    "=",
+                    "Player.Angle() + 90",
+                    "\"\"",
+                    ""
                   ]
                 }
               ]
@@ -17242,13 +17349,13 @@
       "name": "touch controls",
       "description": "Touch controls on a phone: the left thumb moves with a floating joystick, the right one aims by dragging and fires",
       "type": "gameplay",
-      "source": "// Touch controls on a phone: the left thumb moves with a floating joystick, the right one aims by dragging and fires\n// with a tap or with the fire button (held for the cutter). The HUD follows the edges of the wider screen.\nawait harness.goToScene('City');\nharness.setRandomSeed(5);\nharness.setGameResolutionSize(1560, 720);\nawait harness.stepFrames(50);\nconst scene = harness.getCurrentRuntimeScene();\nconst world = scene.__rubbleWorld;\nconst center = (name, layer) => {\n  const o = scene.getObjects(name)[0];\n  return { x: o.getCenterXInScene(), y: o.getCenterYInScene(), o };\n};\n// A quick tap on the right of the screen fires a rocket.\nharness.touchStart(1, 1100, 300, 'MobileControls'); await harness.stepFrames(2);\nharness.touchEnd(1); await harness.stepFrames(2);\nharness.assert(harness.getGlobalVariable('ControlKind').value === 'Touch', 'a finger chooses the touch controls');\nharness.assert(scene.getLayer('MobileControls').isVisible(), 'the touch controls are shown');\nharness.assert(world.rockets.length === 1, 'a quick tap fires a rocket (' + world.rockets.length + ')');\nawait harness.stepFrames(30);\n// Layout: the fire and pause buttons follow the right edge, the weapons stay at the center.\nconst fire = center('FireButton');\nharness.assert(Math.abs(fire.o.getX() + fire.o.getWidth() - (1560 - 24)) < 4, 'the fire button is at the right edge (' + Math.round(fire.o.getX() + fire.o.getWidth()) + ')');\nconst pause = scene.getObjects('PauseButton')[0];\nharness.assert(Math.abs(pause.getX() + pause.getWidth() - (1560 - 24)) < 4 && pause.getY() < 40, 'the pause button is at the top right');\nconst slots = scene.getObjects('SlotPanel');\nconst slotsCenter = (Math.min(...slots.map((s) => s.getX())) + Math.max(...slots.map((s) => s.getX() + s.getWidth()))) / 2;\nharness.assert(Math.abs(slotsCenter - 780) < 2, 'the weapon bar is centered (' + slotsCenter + ')');\n// The left thumb walks forward.\nconst player = scene.getObjects('Player')[0];\nconst startX = player.getX(), startY = player.getY();\nharness.touchStart(2, 200, 560, 'MobileControls'); await harness.stepFrames(2);\nharness.touchMove(2, 200, 480, 'MobileControls'); await harness.stepFrames(5);\nharness.assert(!scene.getObjects('MovementJoystick')[0].isHidden(), 'the joystick shows under the thumb');\nawait harness.takeScreenshot('touch controls on a phone');\nawait harness.stepFrames(35);\nharness.touchEnd(2); await harness.stepFrames(2);\nconst walked = Math.hypot(player.getX() - startX, player.getY() - startY);\nharness.assert(walked > 100, 'the joystick walks (' + Math.round(walked) + ' px)');\nharness.assert(scene.getObjects('MovementJoystick')[0].isHidden(), 'the joystick hides when the thumb leaves');\n// The right thumb aims: a drag turns the camera, without firing.\nconst angle = player.getAngle();\nconst rocketsBefore = world.rockets.length;\nharness.touchStart(3, 1100, 300, 'MobileControls'); await harness.stepFrames(1);\nfor (let k = 1; k <= 10; k++) {\n  harness.touchMove(3, 1100 + k * 15, 300, 'MobileControls'); await harness.stepFrames(1);\n}\nharness.touchEnd(3); await harness.stepFrames(2);\nconst turned = Math.abs(gdjs.evtTools.common.angleDifference(player.getAngle(), angle));\nharness.assert(turned > 5, 'a drag turns the camera (' + turned.toFixed(1) + ' degrees)');\nharness.assert(world.rockets.length === rocketsBefore, 'a drag does not fire');\n// A tap on a weapon of the bar chooses it.\nconst cutterSlot = slots.find((s) => s.getVariables().get('Slot').getAsNumber() === 2);\nharness.touchStart(4, cutterSlot.getCenterXInScene(), cutterSlot.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);\nharness.touchEnd(4); await harness.stepFrames(2);\nharness.assert(harness.getSceneVariable('Weapon').value === 2, 'a tap on the cutter chooses it');\nharness.assert(scene.getObjects('FireIcon')[0].getAnimationName() === 'Cutter', 'the fire button shows the cutter');\n// Holding the fire button keeps the cutter on.\nharness.touchStart(5, fire.x, fire.y, 'MobileControls'); await harness.stepFrames(10);\nharness.assert(world.cutterActive, 'the cutter cuts while the fire button is held');\nharness.touchEnd(5); await harness.stepFrames(2);\nharness.assert(!world.cutterActive, 'the cutter stops when the button is released');\n"
+      "source": "// Touch controls on a phone: the left thumb moves with a floating joystick, the right one aims by dragging and fires\n// with a tap or with the fire button (held for the cutter). The HUD follows the edges of the wider screen.\nawait harness.goToScene('City');\nharness.setRandomSeed(5);\nharness.setGameResolutionSize(1560, 720);\nawait harness.stepFrames(50);\nconst scene = harness.getCurrentRuntimeScene();\nconst world = scene.__rubbleWorld;\nconst center = (name, layer) => {\n  const o = scene.getObjects(name)[0];\n  return { x: o.getCenterXInScene(), y: o.getCenterYInScene(), o };\n};\n// A quick tap on the right of the screen fires a rocket.\nharness.touchStart(1, 1100, 300, 'MobileControls'); await harness.stepFrames(2);\nharness.touchEnd(1); await harness.stepFrames(2);\nharness.assert(harness.getGlobalVariable('ControlKind').value === 'Touch', 'a finger chooses the touch controls');\nharness.assert(scene.getLayer('MobileControls').isVisible(), 'the touch controls are shown');\nharness.assert(world.rockets.length === 1, 'a quick tap fires a rocket (' + world.rockets.length + ')');\nawait harness.stepFrames(30);\n// Layout: the fire and pause buttons follow the right edge, the weapons stay at the center.\nconst fire = center('FireButton');\nharness.assert(Math.abs(fire.o.getX() + fire.o.getWidth() - (1560 - 24)) < 4, 'the fire button is at the right edge (' + Math.round(fire.o.getX() + fire.o.getWidth()) + ')');\nconst pause = scene.getObjects('PauseButton')[0];\nharness.assert(Math.abs(pause.getX() + pause.getWidth() - (1560 - 24)) < 4 && pause.getY() < 40, 'the pause button is at the top right');\nconst slots = scene.getObjects('SlotPanel');\nconst slotsCenter = (Math.min(...slots.map((s) => s.getX())) + Math.max(...slots.map((s) => s.getX() + s.getWidth()))) / 2;\nharness.assert(Math.abs(slotsCenter - 780) < 2, 'the weapon bar is centered (' + slotsCenter + ')');\n// The left thumb walks forward.\nconst player = scene.getObjects('Player')[0];\nconst startX = player.getX(), startY = player.getY();\nharness.touchStart(2, 200, 560, 'MobileControls'); await harness.stepFrames(2);\nharness.touchMove(2, 200, 480, 'MobileControls'); await harness.stepFrames(5);\nharness.assert(!scene.getObjects('MovementJoystick')[0].isHidden(), 'the joystick shows under the thumb');\nawait harness.takeScreenshot('touch controls on a phone');\nawait harness.stepFrames(35);\nconst camera = harness.getCameraState('');\nconst eyesGap = Math.hypot(camera.x - player.getCenterXInScene(), camera.y - player.getCenterYInScene());\nharness.assert(eyesGap < 5, 'the camera follows the player walking with the joystick, without aiming (' + eyesGap.toFixed(1) + ' px away)');\nharness.touchEnd(2); await harness.stepFrames(2);\nconst walked = Math.hypot(player.getX() - startX, player.getY() - startY);\nharness.assert(walked > 100, 'the joystick walks (' + Math.round(walked) + ' px)');\nharness.assert(scene.getObjects('MovementJoystick')[0].isHidden(), 'the joystick hides when the thumb leaves');\n// The right thumb aims: a drag turns the camera, without firing.\nconst angle = player.getAngle();\nconst rocketsBefore = world.rockets.length;\nharness.touchStart(3, 1100, 300, 'MobileControls'); await harness.stepFrames(1);\nfor (let k = 1; k <= 10; k++) {\n  harness.touchMove(3, 1100 + k * 15, 300, 'MobileControls'); await harness.stepFrames(1);\n}\nharness.touchEnd(3); await harness.stepFrames(2);\nconst turned = Math.abs(gdjs.evtTools.common.angleDifference(player.getAngle(), angle));\nharness.assert(turned > 5, 'a drag turns the camera (' + turned.toFixed(1) + ' degrees)');\nharness.assert(world.rockets.length === rocketsBefore, 'a drag does not fire');\n// A tap on a weapon of the bar chooses it, and neither fires nor moves (each slot, on both halves of the screen).\nconst shots = [];\nfor (const method of ['fireRocket', 'fireCannon', 'placeCharge', 'setCutter']) {\n  const original = world[method].bind(world);\n  world[method] = (...args) => {\n    if (method !== 'setCutter' || args[0]) shots.push(method);\n    return original(...args);\n  };\n}\nfor (const slot of [4, 3, 1, 2]) {\n  const panel = slots.find((s) => s.getVariables().get('Slot').getAsNumber() === slot);\n  harness.touchStart(4, panel.getCenterXInScene(), panel.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);\n  harness.assert(scene.getObjects('MovementJoystick')[0].isHidden(), 'a tap on the weapon ' + slot + ' does not show the joystick');\n  harness.touchEnd(4); await harness.stepFrames(3);\n  harness.assert(harness.getSceneVariable('Weapon').value === slot, 'a tap on the weapon ' + slot + ' chooses it');\n}\nharness.assert(shots.length === 0, 'the taps on the weapons do not fire (' + shots.join(', ') + ')');\nawait harness.stepFrames(30);\nconst cutterSlot = slots.find((s) => s.getVariables().get('Slot').getAsNumber() === 2);\nharness.touchStart(4, cutterSlot.getCenterXInScene(), cutterSlot.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);\nharness.touchEnd(4); await harness.stepFrames(2);\nharness.assert(harness.getSceneVariable('Weapon').value === 2, 'a tap on the cutter chooses it');\nharness.assert(scene.getObjects('FireIcon')[0].getAnimationName() === 'Cutter', 'the fire button shows the cutter');\n// Holding the fire button keeps the cutter on.\nharness.touchStart(5, fire.x, fire.y, 'MobileControls'); await harness.stepFrames(10);\nharness.assert(world.cutterActive, 'the cutter cuts while the fire button is held');\nharness.touchEnd(5); await harness.stepFrames(2);\nharness.assert(!world.cutterActive, 'the cutter stops when the button is released');\n"
     },
     {
       "name": "pause",
       "description": "The pause dialog: leaving the pointer lock (Escape) or the pause button opens it and stops the round;",
       "type": "gameplay",
-      "source": "// The pause dialog: leaving the pointer lock (Escape) or the pause button opens it and stops the round;\n// \"Resume\" goes back to it, \"Main menu\" to the title screen.\nawait harness.goToScene('City');\nawait harness.stepFrames(5);\nharness.setMouseButtonPressed(true); await harness.stepFrames(1);\nharness.setMouseButtonPressed(false); await harness.stepFrames(30);\nconst scene = harness.getCurrentRuntimeScene();\nconst dialog = scene.getObjects('PauseDialog')[0];\nharness.assert(dialog.isHidden() && document.pointerLockElement, 'the round runs with the pointer locked');\n// Escape leaves the pointer lock (the browser does it before the game sees the key).\ndocument.exitPointerLock();\nawait harness.stepFrames(3);\nharness.assert(!dialog.isHidden(), 'leaving the pointer lock opens the pause dialog');\nharness.assert(scene.getTimeManager().getTimeScale() === 0, 'the game is paused');\nconst timeLeft = harness.getSceneVariable('TimeLeft').value;\nawait harness.stepFrames(30);\nharness.assert(harness.getSceneVariable('TimeLeft').value === timeLeft, 'the timer stops');\nawait harness.takeScreenshot('paused');\n// Escape again: \"Resume\".\nharness.setKeyPressed('Escape', true); await harness.stepFrames(2);\nharness.setKeyPressed('Escape', false); await harness.stepFrames(3);\nharness.assert(dialog.isHidden() && scene.getTimeManager().getTimeScale() === 1, 'Escape resumes the round');\nharness.assert(!!document.pointerLockElement, 'the pointer is locked again');\nawait harness.stepFrames(10);\nharness.assert(harness.getSceneVariable('TimeLeft').value < timeLeft, 'the timer runs again');\n// The pause button of the HUD (here with a finger).\nconst button = scene.getObjects('PauseButton')[0];\nharness.touchStart(1, button.getCenterXInScene(), button.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);\nharness.touchEnd(1); await harness.stepFrames(3);\nharness.assert(!dialog.isHidden(), 'the pause button opens the dialog');\n// Down twice: \"Main menu\".\nfor (const key of ['Down', 'Down', 'Return']) {\n  harness.setKeyPressed(key, true); await harness.stepFrames(2);\n  harness.setKeyPressed(key, false); await harness.stepFrames(3);\n}\nawait harness.stepFrames(5);\nharness.assert(harness.getSceneName() === 'Title', '\"Main menu\" goes to the title screen (scene: ' + harness.getSceneName() + ')');\n"
+      "source": "// The pause dialog: leaving the pointer lock (Escape) or the pause button opens it and stops the round;\n// \"Resume\" goes back to it, \"Main menu\" to the title screen.\nawait harness.goToScene('City');\nawait harness.stepFrames(5);\nharness.setMouseButtonPressed(true); await harness.stepFrames(1);\nharness.setMouseButtonPressed(false); await harness.stepFrames(30);\nconst scene = harness.getCurrentRuntimeScene();\nconst dialog = scene.getObjects('PauseDialog')[0];\nharness.assert(dialog.isHidden() && document.pointerLockElement, 'the round runs with the pointer locked');\n// Escape leaves the pointer lock (the browser does it before the game sees the key).\ndocument.exitPointerLock();\nawait harness.stepFrames(3);\nharness.assert(!dialog.isHidden(), 'leaving the pointer lock opens the pause dialog');\nharness.assert(scene.getTimeManager().getTimeScale() === 0, 'the game is paused');\nconst timeLeft = harness.getSceneVariable('TimeLeft').value;\nawait harness.stepFrames(30);\nharness.assert(harness.getSceneVariable('TimeLeft').value === timeLeft, 'the timer stops');\nawait harness.takeScreenshot('paused');\n// Escape again: \"Resume\".\nharness.setKeyPressed('Escape', true); await harness.stepFrames(2);\nharness.setKeyPressed('Escape', false); await harness.stepFrames(3);\nharness.assert(dialog.isHidden() && scene.getTimeManager().getTimeScale() === 1, 'Escape resumes the round');\nharness.assert(!!document.pointerLockElement, 'the pointer is locked again');\nawait harness.stepFrames(10);\nharness.assert(harness.getSceneVariable('TimeLeft').value < timeLeft, 'the timer runs again');\n// The browser can refuse to lock the pointer again (Chrome does, just after Escape left the lock): the player\n// still walks with the keys, and the camera must follow.\ndocument.exitPointerLock();\nawait harness.stepFrames(3);\nharness.assert(!dialog.isHidden(), 'leaving the pointer lock again opens the pause dialog');\nconst canvas = harness.getRuntimeGame().getRenderer().getCanvas();\nconst requestPointerLock = canvas.requestPointerLock;\ncanvas.requestPointerLock = () => {};\nharness.setKeyPressed('Escape', true); await harness.stepFrames(2);\nharness.setKeyPressed('Escape', false); await harness.stepFrames(3);\nharness.assert(dialog.isHidden() && !document.pointerLockElement, 'the round resumes without the pointer lock');\nconst player = scene.getObjects('Player')[0];\nconst startX = player.getCenterXInScene(), startY = player.getCenterYInScene();\nharness.setKeyPressed('w', true); await harness.stepFrames(40); harness.setKeyPressed('w', false);\nawait harness.stepFrames(2);\nconst camera = harness.getCameraState('');\nconst walked = Math.hypot(player.getCenterXInScene() - startX, player.getCenterYInScene() - startY);\nconst eyesGap = Math.hypot(camera.x - player.getCenterXInScene(), camera.y - player.getCenterYInScene());\nharness.assert(walked > 100 && eyesGap < 5, 'the camera follows the player walking without the pointer lock (walked ' +\n  Math.round(walked) + ' px, camera ' + eyesGap.toFixed(1) + ' px away)');\ncanvas.requestPointerLock = requestPointerLock;\n// The pause button of the HUD (here with a finger).\nconst button = scene.getObjects('PauseButton')[0];\nharness.touchStart(1, button.getCenterXInScene(), button.getCenterYInScene(), 'HUD'); await harness.stepFrames(2);\nharness.touchEnd(1); await harness.stepFrames(3);\nharness.assert(!dialog.isHidden(), 'the pause button opens the dialog');\n// Down twice: \"Main menu\".\nfor (const key of ['Down', 'Down', 'Return']) {\n  harness.setKeyPressed(key, true); await harness.stepFrames(2);\n  harness.setKeyPressed(key, false); await harness.stepFrames(3);\n}\nawait harness.stepFrames(5);\nharness.assert(harness.getSceneName() === 'Title', '\"Main menu\" goes to the title screen (scene: ' + harness.getSceneName() + ')');\n"
     }
   ],
   "eventsFunctionsExtensions": [

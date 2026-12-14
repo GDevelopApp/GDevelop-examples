@@ -58,6 +58,8 @@ The controls follow the last device used: a finger on the screen shows the touch
 
 The touch controls come from the first person starter: the "Multitouch joystick" extension moves the player, and the "Mouse pointer lock" extension follows the finger that drags on the right half, as it follows the mouse. Holding the fire button keeps firing while the finger slides off it to aim, which is how the cutter cuts.
 
+The "First person camera" events put the camera at the eyes of the player every frame. The mouse-look behavior only moves the camera while the pointer is locked: a finger only "locks" it while it drags to aim, and a browser can refuse to lock it again just after Escape left the lock. Without these events, the camera would stay behind while the player walks, then jump to the player.
+
 Scoring: every ton of building brought down is worth 40 points, a wrecked car 750 and a building that loses half its mass 5,000. Hitting quickly builds a chain multiplier (up to x5).
 
 ## How the engine works (`engine2/`)
@@ -114,7 +116,7 @@ They are stored in the project by the build: run them from the editor's gameplay
 | office stairs | The player walks into the Office Block lobby and climbs the 7 floors to the roof |
 | mill stairs | The player walks in by the open roller door of the Old Mill and climbs to the first floor |
 | title menu | The title menu over the city; on a phone-wide screen the controls card follows the right edge; Enter on "Play" starts the round |
-| touch controls | On a phone-wide screen: a tap fires, the joystick walks, a drag aims without firing, a tap on a weapon chooses it, the held fire button keeps the cutter on; the buttons follow the right edge |
-| pause | Leaving the pointer lock opens the pause dialog and stops the timer; Escape resumes and locks the pointer again; the pause button opens it; "Main menu" goes to the title |
+| touch controls | On a phone-wide screen: a tap fires, the joystick walks and the camera follows without aiming, a drag aims without firing, a tap on each weapon chooses it without firing or showing the joystick, the held fire button keeps the cutter on; the buttons follow the right edge |
+| pause | Leaving the pointer lock opens the pause dialog and stops the timer; Escape resumes and locks the pointer again; when the browser refuses the lock, the camera still follows the player; the pause button opens it; "Main menu" goes to the title |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.

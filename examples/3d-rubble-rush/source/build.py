@@ -746,7 +746,8 @@ events = [
         ev([TOUCH, PLAYING, NOT_PAUSED, cursor_on('PauseButton', inverted=True)], [], [
             ev([cond('HasAnyTouchOrMouseStarted', ''), cursor_on('SlotPanel')],
                [set_var('Weapon', 'SlotPanel.Variable(Slot)')]),
-            ev([cursor_on('SlotPanel', inverted=True)], [], [
+            # "Not": an inverted "cursor is on SlotPanel" would be true as soon as one of the 4 slots is not under the finger.
+            ev([cond('BuiltinCommonInstructions::Not', sub=[cursor_on('SlotPanel')])], [], [
                 ev([cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'MovementJoystick', '"Left"', '')],
                    [act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::TeleportAndPress', 'MovementJoystick', '')]),
                 ev([cond('HasAnyTouchOrMouseStarted', ''),
@@ -789,6 +790,19 @@ events = [
             act('SetBooleanVariable', 'WasLocked', 'False', '')]),
         ev([cond('PauseMenu::PauseDialog::WasResumed', 'PauseDialog', ''), KEYBOARD],
            [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
+    ]),
+    group('First person camera', [
+        comment('The camera looks through the eyes of the player every frame. The mouse-look behavior only moves it while '
+                'the pointer is locked: without this, the camera would stay behind while the player walks with the '
+                'joystick (the finger only "locks" the pointer while it drags to aim), or with the keys when the browser '
+                'refuses to lock the pointer again (just after Escape left the lock).'),
+        ev([cond('StringVariable', 'State', '!=', '"over"')], [
+            act('CenterCameraOnObject', '', 'Player', '', '""', ''),
+            act('Scene3D::SetCameraZ', '', '=', 'Player.Object3D::Z() + Player.Object3D::Depth()', '""', ''),
+            act('Scene3D::SetCameraRotationX', '', '=', '90 - Player.Object3D::RotationY()', '""', ''),
+            act('Scene3D::SetCameraRotationY', '', '=', 'Player.Object3D::RotationX()', '""', ''),
+            act('SetCameraAngle', '', '=', 'Player.Angle() + 90', '""', ''),
+        ]),
     ]),
     group('Round timer', [
         ev([PLAYING], [set_var('TimeLeft', 'max(0, RoundDuration - TimerElapsedTime("Round"))')]),
