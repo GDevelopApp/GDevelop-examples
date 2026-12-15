@@ -917,16 +917,9 @@ def for_each_demolished():
               message('ToUpperCase(Destruction::DemolishedBuildingName(0)) + " DEMOLISHED"'))
 
 
-def aim_target():
-    """What the crosshair points at (Target, AimDistance): the actions, then the event of the ray."""
-    return [set_var('AimDistance', '-1')] + set_xyz('Target', ['EyeX + AimX * 7000', 'EyeY + AimY * 7000',
-                                                             'EyeZ + AimZ * 7000'])
-
-
-def aim_target_events():
-    return [ev([ray(EYE, AIM, 7000)], set_xyz('Target', ['Destruction::RayHitX()', 'Destruction::RayHitY()',
-                                                         'Destruction::RayHitZ()']) +
-               [set_var('AimDistance', 'Destruction::RayHitDistance()')])]
+def cast_aim_ray():
+    """A ray from the eye along the crosshair (7000 pixels, about 160 m)."""
+    return X('CastRay', *EYE, *AIM, '7000', '"Stop"')
 
 
 def orbit_camera():
@@ -1076,8 +1069,9 @@ events = [
         ]),
         comment('The distance shown next to the crosshair: a ray every 0.1 second is enough (a ray tests every '
                 'falling piece).'),
-        ev([cond('CompareTimer', '', '"Aim"', '>=', '0.1')], [act('ResetTimer', '', '"Aim"')] + aim_target(),
-           aim_target_events()),
+        ev([var_is('AimRayDelay', '<=', '0')],
+           [set_var('AimRayDelay', '0.1'), cast_aim_ray(), set_var('AimDistance', 'Destruction::RayHitDistance()')]),
+        ev([], [set_var('AimRayDelay', 'TimeDelta()', '-')]),
     ]),
     group('Round timer', [
         ev([PLAYING], [set_var('TimeLeft', 'max(0, RoundDuration - TimerElapsedTime("Round"))')]),
@@ -1116,12 +1110,13 @@ events = [
         ev([], [act('SetBooleanVariable', 'TapShot', 'False', '')]),
     ]),
     group('Rockets', [
-        comment('A rocket starts on the right of the eye, toward what the crosshair points at. It flies in a straight '
-                'line: each frame, a ray along its move tells if it hits something (it goes through windows).'),
+        comment('A rocket starts on the right of the eye, toward what the crosshair points at: the end of a ray cast '
+                'when it is fired (what it hits, or 160 m away in the sky). It flies in a straight line: each frame, a '
+                'ray along its move tells if it hits something (it goes through windows).'),
         ev([cond('BooleanVariable', 'FireRocket', 'True', '')],
-           [act('SetBooleanVariable', 'FireRocket', 'False', '')] + [act('SetBooleanVariable', 'RocketAimed', 'True', '')], aim_target_events()),
-        ev([cond('BooleanVariable', 'RocketAimed', 'True', '')],
-           [act('SetBooleanVariable', 'RocketAimed', 'False', '')] + set_xyz('Start', muzzle(40, 14, 10)) +
+           [act('SetBooleanVariable', 'FireRocket', 'False', ''), cast_aim_ray()] +
+           set_xyz('Target', ['Destruction::RayEndX()', 'Destruction::RayEndY()', 'Destruction::RayEndZ()']) +
+           set_xyz('Start', muzzle(40, 14, 10)) +
            set_xyz('Direction', ['TargetX - StartX', 'TargetY - StartY', 'TargetZ - StartZ']) +
            [set_var('Length', 'max(1, sqrt(DirectionX * DirectionX + DirectionY * DirectionY + DirectionZ * DirectionZ))')] +
            create_at('Rocket', ['StartX', 'StartY', 'StartZ']) + [
@@ -1473,12 +1468,12 @@ scene['variables'] += [var(n, 'number', 1 if n == 'Multiplier' else 0) for n in
 scene['variables'] += [var('Message', 'string', '')]
 # Aim, weapons and effects.
 scene['variables'] += [var(n, 'number', -1 if n == 'AimDistance' else 0) for n in
-                       ['EyeX', 'EyeY', 'EyeZ', 'Yaw', 'Pitch', 'AimX', 'AimY', 'AimZ', 'RightX', 'RightY', 'AimDistance',
+                       ['EyeX', 'EyeY', 'EyeZ', 'Yaw', 'Pitch', 'AimX', 'AimY', 'AimZ', 'RightX', 'RightY', 'AimDistance', 'AimRayDelay',
                         'TargetX', 'TargetY', 'TargetZ', 'StartX', 'StartY', 'StartZ', 'DirectionX', 'DirectionY',
                         'DirectionZ', 'Length', 'Step', 'BeamEndX', 'BeamEndY', 'BeamEndZ', 'ChargesCount', 'Fuse',
                         'Impact', 'Recoil', 'OrbitTime', 'OrbitAngle', 'QualityLevel']]
 scene['variables'] += [var(n, 'boolean', False) for n in
-                       ['FireRocket', 'RocketAimed', 'FireCannon', 'CutterOn', 'CutterSound', 'PlantCharge', 'Detonate', 'ShowStats']]
+                       ['FireRocket', 'FireCannon', 'CutterOn', 'CutterSound', 'PlantCharge', 'Detonate', 'ShowStats']]
 
 # Layers: 3D world, first person weapon, crosshair, HUD, overlay.
 layers = copy.deepcopy(base['layouts'][0]['layers'])

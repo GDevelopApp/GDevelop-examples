@@ -122,6 +122,8 @@ class DestructionWorld {
     /** Meshes of the non-destructible buildings, by cell. */
     this.backdropChunks = new Map();
     this.lastRay = null;
+    /** Where the last ray of the events ended: the point hit, or its end when it hit nothing. */
+    this.lastRayEnd = [0, 0, 0];
     this.lastHitWreckable = null;
     this.facts = createFacts();
     this.pendingFacts = createFacts();

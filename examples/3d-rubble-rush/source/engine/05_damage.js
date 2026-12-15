@@ -215,6 +215,7 @@ Object.assign(DestructionWorld.prototype, {
       hit = this.raycast(o[0], o[1], o[2], dx, dy, dz, maxDistance, false);
     }
     this.lastRay = hit;
+    this.lastRayEnd = hit ? [hit.x, hit.y, hit.z] : [o[0] + dx * maxDistance, o[1] + dy * maxDistance, o[2] + dz * maxDistance];
     return hit;
   },
 

@@ -82,7 +82,7 @@ F2 shows the frame rate, the draw calls, the triangles and the pieces; F3 change
 | Group | Actions, conditions and expressions |
 |---|---|
 | Damage | `Explode` (position, radius, power), `PunchHole` (a ray: position, direction, distance, radius, depth), `Cut` (a beam for this frame: position, direction, distance, power), `PunchedPieces()` |
-| Rays | `Raycast` (glass: stop, ignore or shatter), `RayHitX/Y/Z()`, `RayHitNormalX/Y/Z()`, `RayHitDistance()`, `RayHitKind()` (Piece, Glass, Object, Building, Ground) |
+| Rays | `CastRay` (action) and `Raycast` (condition: it hit something), glass: stop, ignore or shatter; `RayEndX/Y/Z()` (the point hit, or the end of the ray when it hit nothing), `RayHitX/Y/Z()`, `RayHitNormalX/Y/Z()`, `RayHitDistance()`, `RayHitKind()` (Piece, Glass, Object, Building, Ground) |
 | Last frame | `TonsDown()`, `CollapsedTons()`, `ImpactIntensity()`, `ExplosionsCount()`, `DemolishedBuildingsCount()`, `DemolishedBuildingName(index)`, `IsInBlast` (picks the objects in a blast) |
 | Statistics | `Tons()`, `BuildingsDown()`, `BuildingsCount()`, `StandingPieces()`, `MovingPieces()`, `PiecesBroken()` |
 | Effects | `SetEffectObject` (explosion, smoke, dust, debris smoke, sparks: the objects created), `SetSound` (explosion, collapse, crush, impact), `SetDemolishedRatio` |
@@ -170,6 +170,7 @@ GDEVELOP_CLI=/path/to/gdevelop python3 source/run_tests.py
 | skyline | The skyline is built and drawn by the meshes of its cells, culled out of view, outside the spatial hash; a rocket fired at it explodes on the facade across the street and breaks nothing |
 | modular api | The buildings come from Building instances; the sidewalks are drawn by the engine and debris land on them; a blast breaks the brick wall, which is not counted as a building; a blast wrecks a car, which the events replace and score; F2 shows the stats, F3 cycles the quality presets |
 | editor preview | The scene editor's path of the Building object, driven by hand in a running game: the building is drawn under the object where the game puts it, a click on it picks the object, moving and turning it does not generate it again, changing the style or the size replaces it (no leftovers) |
+| aim | The distance next to the crosshair follows what it points at (none for the sky); after a rocket fired at the hotel, one fired at the sky flies toward the sky |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
 

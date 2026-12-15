@@ -146,6 +146,17 @@ def destruction_extension():
              sentence='Cut with a beam from _PARAM1_; _PARAM2_; _PARAM3_ toward _PARAM4_; _PARAM5_; _PARAM6_',
              group='Damage'),
         # Rays
+        func('CastRay', 'Action', 'Cast a ray',
+             'Cast a ray from a position, in a direction. The "ray end" expressions give where it ended: the point '
+             'it hit, or its end when it hit nothing. The "ray hit" expressions tell what it hit.',
+             W + ORIGIN + 'const mode = {Stop: "stop", Ignore: "ignore", Shatter: "shatter"}[%s] || "stop";\n'
+             'world.castRay(o, d, %s, mode);\n' % (A('Glass'), A('MaxDistance')),
+             XYZ + DIR + [param('MaxDistance', 'expression', 'Maximum distance (in pixels)', default='6000'),
+                          param('Glass', 'stringWithSelector', 'Glass', '["Stop", "Ignore", "Shatter"]', default='"Stop"',
+                                long_description='Stop: the glass stops the ray. Ignore: the ray goes through. '
+                                                 'Shatter: the glass on the way shatters.')],
+             sentence='Cast a ray from _PARAM1_; _PARAM2_; _PARAM3_ toward _PARAM4_; _PARAM5_; _PARAM6_ (glass: _PARAM8_)',
+             group='Rays'),
         func('Raycast', 'Condition', 'Ray hits something',
              'Cast a ray from a position, in a direction: check if it hits a piece, a wreckable object, a building '
              'or the ground. The hit is given by the "ray hit" expressions.',
@@ -167,6 +178,11 @@ def destruction_extension():
                              ('RayHitDistance', 'Distance of the last ray hit (-1 if the ray hit nothing)', 't')]:
         fs.append(func(name, 'Expression', desc, desc + '.', ret('world.lastRay ? world.lastRay.%s : %s' % (
             expr, '-1' if expr == 't' else '0')), group='Rays', expression_type='expression'))
+    for axis in 'XYZ':
+        desc = '%s position of the end of the last ray' % axis
+        fs.append(func('RayEnd' + axis, 'Expression', desc,
+                       desc + ': the point it hit, or its end when it hit nothing.',
+                       ret('world.lastRayEnd[%d]' % 'XYZ'.index(axis)), group='Rays', expression_type='expression'))
     fs.append(func('RayHitKind', 'StringExpression', 'What the last ray hit',
                    'What the last ray hit: "Piece", "Glass", "Object" (a wreckable object), "Building" (a building '
                    'that does not break), "Ground", or "" if it hit nothing.',
