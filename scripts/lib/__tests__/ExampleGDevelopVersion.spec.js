@@ -22,14 +22,15 @@ const createFakeEvent = (actions, subEvents = []) => ({
 });
 
 /**
- * @param {{ sceneEvents?: Array<*>, extensionFunctionEvents?: Array<*>, customObjectFunctionEvents?: Array<*> }} events
+ * @param {{ sceneObjects?: Array<*>, sceneEvents?: Array<*>, extensionFunctionEvents?: Array<*>, customObjectFunctionEvents?: Array<*> }} events
  */
 const createFakeProjectObject = ({
+  sceneObjects = [],
   sceneEvents = [],
   extensionFunctionEvents = [],
   customObjectFunctionEvents = [],
 }) => ({
-  layouts: [{ name: 'Game Scene', objects: [], events: sceneEvents }],
+  layouts: [{ name: 'Game Scene', objects: sceneObjects, events: sceneEvents }],
   externalEvents: [],
   eventsFunctionsExtensions: [
     {
@@ -131,6 +132,69 @@ describe('getExampleGDevelopVersion', () => {
     expect(getExampleGDevelopVersion(expressionProjectObject, [])).toBe(
       '>=5.6.286-0'
     );
+  });
+
+  it('needs a GDevelop with the tint of the 3D models when an action, a condition or an expression uses it', () => {
+    const actionProjectObject = createFakeProjectObject({
+      sceneEvents: [
+        createFakeEvent([
+          createFakeInstruction('Scene3D::Model3DObject::SetTint', [
+            'Enemy',
+            '"255;0;0"',
+          ]),
+        ]),
+      ],
+    });
+    const expressionProjectObject = createFakeProjectObject({
+      sceneEvents: [
+        createFakeEvent([
+          createFakeInstruction('SetStringVariable', [
+            'EnemyColor',
+            '=',
+            'Enemy.Tint()',
+          ]),
+        ]),
+      ],
+    });
+
+    expect(getExampleGDevelopVersion(actionProjectObject, [])).toBe(
+      '>=5.6.290-0'
+    );
+    expect(getExampleGDevelopVersion(expressionProjectObject, [])).toBe(
+      '>=5.6.290-0'
+    );
+  });
+
+  it('needs a GDevelop with the tint of the 3D models when a 3D model has a tint', () => {
+    /**
+     * @param {string | undefined} tint
+     */
+    const createFakeProjectObjectWithModel3DObject = (tint) =>
+      createFakeProjectObject({
+        sceneObjects: [
+          {
+            name: 'Enemy',
+            type: 'Scene3D::Model3DObject',
+            content: {
+              modelResourceName: 'Enemy.glb',
+              ...(tint ? { tint } : {}),
+            },
+          },
+        ],
+      });
+
+    expect(
+      getExampleGDevelopVersion(
+        createFakeProjectObjectWithModel3DObject('255;80;80'),
+        []
+      )
+    ).toBe('>=5.6.290-0');
+    expect(
+      getExampleGDevelopVersion(
+        createFakeProjectObjectWithModel3DObject(undefined),
+        []
+      )
+    ).toBe('');
   });
 
   it('needs the most recent GDevelop of all the features used', () => {
