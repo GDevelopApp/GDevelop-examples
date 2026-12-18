@@ -787,7 +787,12 @@ def or_(*cs):
     return cond('BuiltinCommonInstructions::Or', sub=list(cs))
 
 
-LOCKED = cond('MousePointerLock::isPointerLocked', '', '')
+# The pointer is locked by the browser. "Pointer is locked" of the extension is also true while a finger, or the mouse
+# where the lock is refused, drags the camera.
+LOCKED = cond('MousePointerLock::isPointerActuallyLocked', '', '')
+# The browser refuses the lock for good (in a frame of another website that does not allow it, like embedded
+# players): the mouse aims while its button is held, and a quick click fires.
+NO_LOCK = cond('MousePointerLock::isPointerLockUnavailable', '', '')
 PLAYING = svar_is('State', 'playing')
 KEYBOARD = svar_is('ControlKind', 'Keyboard')
 TOUCH = svar_is('ControlKind', 'Touch')
@@ -846,6 +851,18 @@ def control_kind_at_start():
         ev([or_(cond('Gamepads::C_Any_Button_pressed', '', '1', ''), pad_stick_pushed('Left'), pad_stick_pushed('Right'))],
            [set_svar('ControlKind', 'Gamepad')]),
     ]
+
+
+# Where the browser refuses to lock the pointer: the mouse drags the camera.
+DRAG_HINTS = ['DRAG  to aim  -  CLICK  to fire a rocket', 'DRAG  to aim  -  HOLD CLICK  to cut through walls',
+              'CLICK  plant a charge  -  RIGHT CLICK / F  detonate', 'DRAG  to aim  -  CLICK  to punch through a wall']
+
+
+def tap_start():
+    """Follow a touch (or the mouse) that may be a quick tap: it fires if it ends soon, without moving."""
+    return [act('SetBooleanVariable', 'Tapping', 'True', ''), set_var('TapTouchId', 'StartedTouchOrMouseId(0)'),
+            set_var('TapStartX', 'TouchX(TapTouchId, "MobileControls", 0)'),
+            set_var('TapStartY', 'TouchY(TapTouchId, "MobileControls", 0)'), act('ResetTimer', '', '"TapTouch"')]
 
 
 WEAPON_HINTS = {
@@ -1011,34 +1028,34 @@ events = [
                     cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'MovementJoystick', '"Left"', '', inverted=True)],
                    [act('MousePointerLock::RequestPointerLock', '', '')], [
                     ev([cond('SpriteMultitouchJoystick::MultitouchButton::IsPressed', 'JumpButton', 'MultitouchButton', '', inverted=True),
-                        button('FireButton', inverted=True), button('DetonateButton', inverted=True)], [
-                        set_var('TapTouchId', 'StartedTouchOrMouseId(0)'),
-                        set_var('TapStartX', 'TouchX(TapTouchId, "MobileControls", 0)'),
-                        set_var('TapStartY', 'TouchY(TapTouchId, "MobileControls", 0)'),
-                        act('ResetTimer', '', '"TapTouch"'),
-                    ]),
+                        button('FireButton', inverted=True), button('DetonateButton', inverted=True)], tap_start()),
                 ]),
             ]),
         ]),
-        comment('A quick tap that does not move fires. Dragging only aims.'),
-        ev([cond('HasTouchEnded', '', 'TapTouchId')], [], [
+        comment('A quick tap that does not move fires. Dragging only aims. (Touch identifiers can be any number, '
+                'negative ones on iOS: "Tapping" says if one is followed.)'),
+        ev([cond('BooleanVariable', 'Tapping', 'True', ''), cond('HasTouchEnded', '', 'TapTouchId')], [], [
             ev([cond('CompareTimer', '', '"TapTouch"', '<', '0.25'),
                 cond('BuiltinCommonInstructions::CompareNumbers', 'DistanceBetweenPositions(TapStartX, TapStartY, '
                      'TouchX(TapTouchId, "MobileControls", 0), TouchY(TapTouchId, "MobileControls", 0))', '<', '30')],
                [act('SetBooleanVariable', 'TapShot', 'True', '')]),
-            ev([], [set_var('TapTouchId', '0')]),
+            ev([], [act('SetBooleanVariable', 'Tapping', 'False', '')]),
         ]),
-        comment('Keyboard and mouse: a click locks the pointer for mouse-look. That click does not fire.'),
-        ev([KEYBOARD, PLAYING, NOT_PAUSED, cond('MouseButtonPressed', '', 'Left'), cursor_on('PauseButton', inverted=True),
-            cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
-           [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')]),
+        comment('Keyboard and mouse: a click locks the pointer for mouse-look. That click does not fire. Where the '
+                'browser refuses the lock (in a frame of another website, like embedded players), the extension makes '
+                'the mouse aim while its button is held, and a quick click fires like a tap.'),
+        ev([KEYBOARD, PLAYING, NOT_PAUSED, cond('HasAnyTouchOrMouseStarted', ''), cursor_on('PauseButton', inverted=True),
+            cond('MousePointerLock::isPointerActuallyLocked', '', '', inverted=True)],
+           [act('MousePointerLock::RequestPointerLock', '', ''), act('ResetTimer', '', '"LockClick"')],
+           [ev([NO_LOCK], tap_start())]),
     ]),
     group('Pause', [
         comment('The pause button, Escape or P open the pause dialog. Escape first leaves the pointer lock: leaving '
-                'it during the round pauses the game too.'),
+                'it during the round pauses the game too (the lock of the browser, not the mouse dragging the camera '
+                'where the lock is refused).'),
         ev([PLAYING, button('PauseButton', 'IsClicked')], [act('PauseMenu::PauseDialog::Toggle', 'PauseDialog', '')]),
         ev([KEYBOARD, PLAYING, NOT_PAUSED, cond('BooleanVariable', 'WasLocked', 'True', ''),
-            cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
+            cond('MousePointerLock::isPointerActuallyLocked', '', '', inverted=True)],
            [act('PauseMenu::PauseDialog::Open', 'PauseDialog', '')]),
         ev([], [act('SetBooleanVariable', 'WasLocked', 'False', '')]),
         ev([KEYBOARD, LOCKED], [act('SetBooleanVariable', 'WasLocked', 'True', '')]),
@@ -1088,12 +1105,15 @@ events = [
         ev([PLAYING, NOT_PAUSED, or_(pad('LB', True), pad('Left', True))], [set_var('Weapon', 'mod(Weapon + 2, 4) + 1')]),
         ev([], [act('SetBooleanVariable', 'CutterOn', 'False', ''), set_var('Recoil', 'max(0, Recoil - TimeDelta() * 5)')]),
         comment('Fire with the mouse (pointer locked), the right trigger of a gamepad, the fire button of the touch '
-                'controls (held: it keeps firing while the finger drags away to aim) or a quick tap.'),
+                'controls (held: it keeps firing while the finger drags away to aim) or a quick tap (or click, where '
+                'the pointer cannot be locked: there, the cutter cuts while the button is held).'),
         ev([PLAYING, NOT_PAUSED, or_(
                 and_(KEYBOARD, LOCKED, cond('CompareTimer', '', '"LockClick"', '>=', '0.2'), cond('MouseButtonPressed', '', 'Left')),
                 and_(GAMEPAD, pad('RT')),
                 and_(TOUCH, or_(button('FireButton'), button('FireButton', 'IsPressedOutside'))),
-                and_(TOUCH, cond('BooleanVariable', 'TapShot', 'True', '')))], [], [
+                and_(KEYBOARD, NO_LOCK, var_is('Weapon', '=', '2'), cond('MouseButtonPressed', '', 'Left'),
+                     cond('CompareTimer', '', '"LockClick"', '>=', '0.2')),
+                cond('BooleanVariable', 'TapShot', 'True', ''))], [], [
             ev([var_is('Weapon', '=', '1'), cond('CompareTimer', '', '"RocketCooldown"', '>=', '0.7')],
                [act('ResetTimer', '', '"RocketCooldown"'), act('SetBooleanVariable', 'FireRocket', 'True', '')]),
             ev([var_is('Weapon', '=', '2')], [act('SetBooleanVariable', 'CutterOn', 'True', '')]),
@@ -1102,7 +1122,7 @@ events = [
                [act('ResetTimer', '', '"CannonCooldown"'), act('SetBooleanVariable', 'FireCannon', 'True', '')]),
         ]),
         ev([PLAYING, NOT_PAUSED, var_is('Weapon', '=', '3'), or_(
-                and_(KEYBOARD, LOCKED, or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'),
+                and_(KEYBOARD, or_(LOCKED, NO_LOCK), or_(cond('MouseButtonPressed', '', 'Right'), cond('KeyPressed', '', 'f'),
                                            cond('KeyPressed', '', 'e'))),
                 and_(GAMEPAD, pad('LT')),
                 and_(TOUCH, button('DetonateButton'))), ONCE],
@@ -1300,10 +1320,12 @@ events = [
         ev([var_is('Weapon', '=', str(k + 1))],
            [act('SetAnimationName', 'FireIcon', '"%s"' % WEAPONS[k][0])] +
            [act('Montre', m, '') if m == VIEW_MODELS[k] else act('Cache', m) for m in VIEW_MODELS],
-           [ev([svar_is('ControlKind', kind)], [set_text('HintText', '"%s"' % WEAPON_HINTS[kind][k])]) for kind in WEAPON_HINTS])
+           [ev([svar_is('ControlKind', kind)], [set_text('HintText', '"%s"' % WEAPON_HINTS[kind][k])]) for kind in WEAPON_HINTS] +
+           [ev([KEYBOARD, NO_LOCK], [set_text('HintText', '"%s"' % DRAG_HINTS[k])])])
         for k in range(len(WEAPONS))
     ] + [
-        ev([KEYBOARD, PLAYING, cond('MousePointerLock::isPointerLocked', '', '', inverted=True)],
+        ev([KEYBOARD, PLAYING, cond('MousePointerLock::isPointerActuallyLocked', '', '', inverted=True),
+            cond('BuiltinCommonInstructions::Not', sub=[NO_LOCK])],
            [set_text('HintText', '"CLICK  to aim with the mouse"')]),
         ev([var_is('AimDistance', '>=', '0')], [set_text('AimText', 'ToString(round(AimDistance / 50)) + " m"')]),
         ev([var_is('AimDistance', '<', '0')], [set_text('AimText', '""')]),
@@ -1399,7 +1421,10 @@ title_events = [
 ]
 
 # ------------------------------------------------------------------ assemble
-keep_ext = ['PhysicsCharacter3DKeyMapper', 'MousePointerLock', 'ParticleEmitter3D', 'CameraShake', 'Crosshair']
+keep_ext = ['PhysicsCharacter3DKeyMapper', 'ParticleEmitter3D', 'CameraShake', 'Crosshair']
+# Mouse Pointer Lock 0.4.0, fixed for iOS touch identifiers and frames that refuse the lock (see
+# extensions/README.md): to be replaced by the extension of the store once it has these fixes.
+pointer_lock_ext = json.load(open(os.path.join(HERE, 'extensions', 'MousePointerLock.json')))
 
 
 def load_extension(name):
@@ -1424,7 +1449,7 @@ area_placeholder = next(o for o in load_extension('Terrain3D')['eventsBasedObjec
 game_ext = ([extensions.destruction_extension(), extensions.buildings_extension(copy.deepcopy(area_placeholder))] +
             extensions.helper_extensions())
 project['eventsFunctionsExtensions'] = ([e for e in base['eventsFunctionsExtensions'] if e['name'] in keep_ext] +
-                                       store_ext + game_ext)
+                                       [pointer_lock_ext] + store_ext + game_ext)
 project['resources'] = {'resources': resources, 'resourceFolders': []}
 project['properties']['name'] = 'Rubble Rush'
 project['properties']['description'] = 'Tear a city block down in three minutes with rockets, a cutter and demolition charges.'
@@ -1460,7 +1485,7 @@ scene['variables'] = [var('State', 'string', 'playing'), var('Weapon', 'number',
                       var('TimeLeft', 'number', 180), var('Shake', 'number', 0), var('Score', 'number', 0),
                       var('BuildingsDown', 'number', 0), var('Tons', 'number', 0),
                       var('ShownControlKind', 'string', ''), var('WasLocked', 'boolean', False),
-                      var('TapShot', 'boolean', False), var('TapTouchId', 'number', 0), var('TapStartX', 'number', 0),
+                      var('TapShot', 'boolean', False), var('Tapping', 'boolean', False), var('TapTouchId', 'number', 0), var('TapStartX', 'number', 0),
                       var('TapStartY', 'number', 0)]
 # Score and chain.
 scene['variables'] += [var(n, 'number', 1 if n == 'Multiplier' else 0) for n in

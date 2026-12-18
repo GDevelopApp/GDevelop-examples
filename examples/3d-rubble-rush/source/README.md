@@ -48,7 +48,7 @@ python3 build.py
 ## Scenes and screens
 
 - **Title**: the "Glossy Casual" title menu of the asset store, over the city seen from above, with the best score and the controls of the device. "Play" starts the round.
-- **City**: the round starts with the scene. The pause dialog of the asset store (Resume, Restart, Main menu) opens with the pause button, Escape or P, or when the mouse leaves the pointer lock; it stops the scene (time scale 0). At 0:00, the results show the score, with "Play again" and "Main menu".
+- **City**: the round starts with the scene. The pause dialog of the asset store (Resume, Restart, Main menu) opens with the pause button, Escape or P, or when the browser's pointer lock is lost; it stops the scene (time scale 0). At 0:00, the results show the score, with "Play again" and "Main menu".
 
 The game is 720 high and as wide as the screen (project setting "adapt width"). The left HUD stays at the left, the weapon bar, hints and dialogs follow the center, and the touch buttons follow the right edge (Anchor behavior). The weapon and the crosshair layers stay centered.
 
@@ -65,7 +65,7 @@ The controls follow the last device used: a finger on the screen shows the touch
 | Right click, F or E | Detonate button (shown once a charge is planted) | LT | Detonate the charges |
 | Escape or P | Pause button (top right) | Start | Pause |
 
-The touch controls come from the first person starter: the "Multitouch joystick" extension moves the player, and the "Mouse pointer lock" extension follows the finger that drags on the right half, as it follows the mouse. Holding the fire button keeps firing while the finger slides off it to aim, which is how the cutter cuts.
+The touch controls come from the first person starter: the "Multitouch joystick" extension moves the player, and the "Mouse pointer lock" extension follows the finger that drags on the right half, as it follows the mouse. The game embeds a fixed version of that extension (`extensions/`, see its README): it follows the fingers of iOS, whose touch identifiers are negative, and it tells when the browser refuses the lock for good (embedded players). There, the mouse drags the camera while its button is held, a quick click fires, and the round does not pause when the button is released. Holding the fire button keeps firing while the finger slides off it to aim, which is how the cutter cuts.
 
 The gamepad controls use the "Gamepads" extension: its first person mapper turns the camera with the right stick, its shooter mapper walks and jumps, and the scene events map the triggers and bumpers. Big blasts make the gamepad vibrate. The title menu and the pause dialog are navigated with the stick or the D-pad and A; on the results screen, A plays again and B goes to the main menu.
 
@@ -171,6 +171,7 @@ GDEVELOP_CLI=/path/to/gdevelop python3 source/run_tests.py
 | modular api | The buildings come from Building instances; the sidewalks are drawn by the engine and debris land on them; a blast breaks the brick wall, which is not counted as a building; a blast wrecks a car, which the events replace and score; F2 shows the stats, F3 cycles the quality presets |
 | editor preview | The scene editor's path of the Building object, driven by hand in a running game: the building is drawn under the object where the game puts it, a click on it picks the object, moving and turning it does not generate it again, changing the style or the size replaces it (no leftovers) |
 | aim | The distance next to the crosshair follows what it points at (none for the sky); after a rocket fired at the hotel, one fired at the sky flies toward the sky |
+| refused lock and iOS touches | With iOS-like negative touch identifiers, a tap fires and a drag turns the camera while the joystick is held; where the browser refuses the pointer lock (like in an embedded player), releasing the mouse button does not pause, the hint tells to drag, a drag aims and a quick click fires, and Escape pauses |
 
 The tests that walk drive the player with the keyboard and the mouse, from point to point. What breaks depends on the exact random sequence of the fractures, which any change shifts: the tests check what a shot or a volley must do, not an exact number of tons.
 
