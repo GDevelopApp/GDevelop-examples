@@ -1,0 +1,1 @@
+This folder holds the scripts that generate the Rubble Rush project (`../3d-rubble-rush.json`) and its textures. It is not part of the example's files: the examples database ignores folders that contain this file.
