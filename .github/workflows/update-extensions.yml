@@ -1,0 +1,67 @@
+# Opens (or updates) a pull request updating the extensions of the examples to
+# their latest version in GDevelop-extensions, imported like the editor does.
+# The gameplay tests of the changed games then run on the pull request
+# (CircleCI). Updates with breaking changes are listed but not done, unless
+# asked when running the workflow by hand.
+name: Update extensions in examples
+on:
+  workflow_dispatch:
+    inputs:
+      extensions:
+        description: 'Only update these extensions (comma separated names)'
+        required: false
+        default: ''
+      include-breaking-changes:
+        description: 'Also do the updates with breaking changes'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update-extensions:
+    runs-on: ubuntu-latest
+    if: github.repository == 'GDevelopApp/GDevelop-examples'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: 4ian/GDevelop
+          path: GDevelop
+      - uses: actions/checkout@v4
+        with:
+          repository: GDevelopApp/GDevelop-extensions
+          path: GDevelop-extensions
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      # Gives libGD.js and the runtime, to import the extensions.
+      - run: cd GDevelop/newIDE/app && npm install --no-audit --no-fund
+      - name: Update the extensions
+        id: update
+        env:
+          EXTENSIONS: ${{ github.event.inputs.extensions }}
+          INCLUDE_BREAKING_CHANGES: ${{ github.event.inputs.include-breaking-changes == 'true' && '--include-breaking-changes' || '' }}
+          SUMMARY_FILE: ${{ runner.temp }}/extensions-update-summary.md
+        run: |
+          node scripts/update-extensions.js \
+            --gdevelop-root-path=GDevelop \
+            --extensions-path=GDevelop-extensions/extensions \
+            --extensions="$EXTENSIONS" \
+            $INCLUDE_BREAKING_CHANGES \
+            --summary-file="$SUMMARY_FILE"
+          if [ -f "$SUMMARY_FILE" ]; then echo "updated=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: peter-evans/create-pull-request@v7
+        if: steps.update.outputs.updated == 'true'
+        with:
+          branch: bot/update-extensions
+          add-paths: examples
+          title: Update extensions in examples
+          commit-message: |
+            Update extensions in examples
+
+            Don't show in changelog
+          body-path: ${{ runner.temp }}/extensions-update-summary.md

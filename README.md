@@ -348,6 +348,29 @@ land on `main`, by triggering a CircleCI pipeline with the
 `run-all-gameplay-tests` parameter set to `true`. The number of parallel
 containers used is the `all-gameplay-tests-parallelism` pipeline parameter.
 
+### Updating extensions
+
+`scripts/update-extensions.js` updates the extensions embedded in the
+examples to their latest version in
+[GDevelop-extensions](https://github.com/GDevelopApp/GDevelop-extensions),
+imported like the editor does. Only the updated extensions change in the
+project files. Updates with breaking changes (marked in the changelog of the
+extension) are listed but not done, unless `--include-breaking-changes` is
+passed.
+
+```bash
+# What would be updated.
+node scripts/update-extensions.js --extensions-path=../GDevelop-extensions/extensions --list
+
+# Update (needs a GDevelop repository with `npm install` done in newIDE/app).
+node scripts/update-extensions.js --gdevelop-root-path=../GDevelop \
+  --extensions-path=../GDevelop-extensions/extensions --extensions=ButtonStates,SmoothCamera
+```
+
+The "Update extensions in examples" GitHub workflow runs it every week, and
+can be run by hand for some extensions. It opens (or updates) a Pull Request,
+on which the gameplay tests of the changed games run.
+
 ### Rendering screenshots
 
 A few games have a _rendering test_: a gameplay test named `Rendering: ...`
