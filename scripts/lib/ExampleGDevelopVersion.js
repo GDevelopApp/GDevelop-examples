@@ -15,6 +15,11 @@ const gdevelopVersionsByInstructionType = {
   // The conditions comparing objects in 3D.
   Distance3D: '>=5.6.286-0',
   IsTurnedTowardObject3D: '>=5.6.286-0',
+  // The tint of the 3D models, and the conditions comparing the tint of the 3D
+  // models and boxes.
+  'Scene3D::Model3DObject::SetTint': '>=5.6.290-0',
+  'Scene3D::Model3DObject::Tint': '>=5.6.290-0',
+  'Scene3D::Cube3DObject::Tint': '>=5.6.290-0',
 };
 
 /**
@@ -37,7 +42,34 @@ const gdevelopVersionsByExpression = [
       /::Distance3D\(|::DistanceToPosition3D\(|\bDistanceBetweenPositions3D\(/,
     gdevelopVersion: '>=5.6.286-0',
   },
+  {
+    // The tint of the 3D models and boxes.
+    expressionPattern: /\.Tint\(\)/,
+    gdevelopVersion: '>=5.6.290-0',
+  },
 ];
+
+// A 3D model with a tint in its properties: an older GDevelop shows it with
+// its original colors, and removes the tint when the project is saved.
+const tintedModel3DGDevelopVersion = '>=5.6.290-0';
+
+/**
+ * @param {*} value A part of a project, as read from its file.
+ * @returns {boolean}
+ */
+const hasTintedModel3DObject = (value) => {
+  if (Array.isArray(value)) return value.some(hasTintedModel3DObject);
+  if (!value || typeof value !== 'object') return false;
+  if (
+    value.type === 'Scene3D::Model3DObject' &&
+    value.content &&
+    value.content.tint &&
+    value.content.tint !== '255;255;255'
+  ) {
+    return true;
+  }
+  return Object.values(value).some(hasTintedModel3DObject);
+};
 
 /**
  * @param {*} value A part of a project, as read from its file.
@@ -123,6 +155,9 @@ const getExampleGDevelopVersion = (projectObject, usedExtensionNames) => {
       )
       .map(({ gdevelopVersion }) => gdevelopVersion),
     ...(usedExtensionNames.includes('Physics3D') ? ['>=5.5.220-0'] : []),
+    ...(hasTintedModel3DObject(projectObject)
+      ? [tintedModel3DGDevelopVersion]
+      : []),
   ];
   return neededGDevelopVersions.reduce(
     (mostRecentGDevelopVersion, gdevelopVersion) =>
