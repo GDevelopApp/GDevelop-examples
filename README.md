@@ -367,8 +367,9 @@ node scripts/update-extensions.js --gdevelop-root-path=../GDevelop \
   --extensions-path=../GDevelop-extensions/extensions --extensions=ButtonStates,SmoothCamera
 ```
 
-The "Update extensions in examples" GitHub workflow runs it every week, and
-can be run by hand for some extensions. It opens (or updates) a Pull Request,
+The "Update extensions in examples" GitHub workflow runs it every week for
+the extensions listed in its `UPDATED_EXTENSIONS` (for now, only `Terrain3D`),
+and can be run by hand for other extensions. It opens (or updates) a Pull Request,
 on which the gameplay tests of the changed games run.
 
 ### Rendering screenshots
