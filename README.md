@@ -368,7 +368,7 @@ node scripts/update-extensions.js --gdevelop-root-path=../GDevelop \
 ```
 
 The "Update extensions in examples" GitHub workflow runs it every week for
-the extensions listed in its `UPDATED_EXTENSIONS` (for now, only `Terrain3D`),
+the extensions listed in its `UPDATED_EXTENSIONS` (for now, `Terrain3D` and `MousePointerLock`),
 and can be run by hand for other extensions. It opens (or updates) a Pull Request,
 on which the gameplay tests of the changed games run.
 
