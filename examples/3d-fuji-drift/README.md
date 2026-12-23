@@ -7,7 +7,7 @@ Drift around a lake at the foot of Mount Fuji, on a 3.56 km loop through a cedar
 
 Everything can be changed from the editor, without code:
 
-- **Road, guardrail and river** ("3D road" extension): a list of points, the width, the paved parts, the wetness and the puddles.
+- **Road, guardrail and river** ("3D road" extension): select the road or the river in the scene to move its points with the tools of the toolbar. The width, the wetness and the puddles are in the properties.
 - **Landscape** ("3D terrain" and "3D water" extensions): the ground, and trees, flowers and grass painted on it. They leave the road and houses clear on their own.
 - **Car** (3D physics car, and "3D car effects" extension): behaviors for the drift, the dust, the tire tracks, the wheels and the sound of the engine.
 - **Reflections** ("3D reflections" extension): a behavior of the car.

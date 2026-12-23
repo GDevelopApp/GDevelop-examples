@@ -27,20 +27,20 @@ for name, key, options in (
                  size=(data['size'] * SCALE, data['size'] * SCALE, data['depth'] * SCALE))
 
 add_custom('Landscape', 'Road', 'Road3D::Road', {
-    'Points': map_data['road'], 'IsLoop': True, 'SegmentLength': 50, 'RoadWidth': 236, 'EdgeSoftness': 46, 'EdgeDrop': 3,
+    'Points': map_data['road'], 'IsLoop': True, 'FollowGround': False, 'SegmentLength': 50, 'RoadWidth': 236, 'EdgeSoftness': 46, 'EdgeDrop': 3,
     'TrackOffset': 17, 'RutDepth': 2, 'Texture': resource('road-dirt.webp'), 'NormalMap': resource('road-dirt-normal.webp'),
     'TextureSize': 110, 'Color': '255;236;214', 'PavedSections': map_data['paved'], 'PavedTexture': resource('road-asphalt.webp'),
     'PavedColor': '215;215;220', 'Wetness': 1, 'Puddles': 0.85}, [physics(friction=1.25)])
-place('Road', 0, 0, 0, size=(1000, 1000, 1000))
+place('Road', 0, 0, 0, size=(1000, 1000, 100))
 add_custom('Landscape', 'Guardrail', 'Road3D::RoadBarrier', {
     'RoadObject': 'Road', 'Sections': map_data['rails'], 'SideOffset': 122, 'PostHeight': 15, 'RailHeight': 7,
     'PostSpacing': 60, 'Texture': resource('guardrail.webp'), 'Color': '240;238;230', 'CastShadow': True},
     [physics(friction=0.1)])
-place('Guardrail', 0, 0, 0, size=(1000, 1000, 1000))
+place('Guardrail', 0, 0, 0, size=(1000, 1000, 100))
 add_custom('Landscape', 'River', 'Road3D::River', {
     'Points': map_data['river'], 'WidthFactor': 1.25, 'SegmentLength': 80, 'Color': '52;84;82', 'OpacityRatio': 0.82,
     'NormalMap': '', 'TextureSize': 260, 'FlowSpeed': 90, 'Foam': 0.7, 'FoamColor': '222;232;232', 'EdgeSoftness': 36})
-place('River', 0, 0, 0, size=(1000, 1000, 1000))
+place('River', 0, 0, 0, size=(1000, 1000, 100))
 
 add_custom('Landscape', 'Lake', 'Water3D::Water3D', {
     'Style': 'Default', 'Color': '46;98;122', 'DeepColor': '16;48;72', 'WaveHeight': 0})
@@ -51,7 +51,7 @@ main = map_data['main']
 plants = [
     # name, model, far model, size, smallest and largest scale, maximum slope, ground layer, draw distance, distance of the far model, shadow, wind
     ('Cedars', 'cedar', 'cedar-far', 95, 0.7, 1.25, 75, '2', 26000, 1000, True, 0.7),
-    ('YoungCedars', 'cedar-young', 'cedar-far', 90, 0.6, 1.3, 75, '0', 6000, 900, True, 1),
+    ('YoungCedars', 'cedar-young', 'cedar-young-far', 90, 0.6, 1.3, 75, '0', 6000, 900, True, 1),
     ('Maples', 'maple', 'maple-far', 105, 0.65, 1.35, 75, '0', 20000, 1000, True, 1),
     ('Cherries', 'cherry', 'cherry-far', 95, 0.75, 1.15, 75, '0', 16000, 1500, True, 1),
     ('Bushes', 'bushes', '', 100, 0.6, 1.4, 75, '0', 3600, 0, False, 1),
