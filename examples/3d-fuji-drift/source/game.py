@@ -148,6 +148,10 @@ project['firstLayout'] = 'Menu'
 project['eventsFunctionsExtensions'] = [load_extension(name) for name in extension_names]
 tests_folder = os.path.join(HERE, 'tests')
 project['tests'] = []
+for file in sorted(os.listdir(tests_folder)):
+    source = open(os.path.join(tests_folder, file)).read()
+    project['tests'].append({'name': file[:-3], 'type': 'gameplay', 'source': source.split('\n'),
+                             'description': source.split('\n')[0].lstrip('/ ')})
 path = os.path.join(ROOT, SLUG + '.json')
 json.dump(project, open(path, 'w'), indent=1, ensure_ascii=False)
 print(path, os.path.getsize(path) // 1024, 'KB', len(objects), 'objects', len(instances), 'instances')

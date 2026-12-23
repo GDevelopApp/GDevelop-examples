@@ -90,11 +90,11 @@ for (name, model, far_model, size, low, high, slope, layer, distance, far_distan
 add_custom('Plants', 'FarForest', 'Terrain3D::ScatteredModels', {
     'Model': resource('cedar-grove.glb', 'model3D'), 'ModelUpAxis': 'Y', 'ModelAnchor': 'ModelOrigin', 'ScaleFactor': SCALE * 1.2,
     'Size': 0, 'MinScale': 0.8, 'MaxScale': 1.3, 'RandomRotation': True, 'RandomTint': '225;235;190', 'Density': 0.022, 'Seed': 2,
-    'Coverage': 'Everywhere', 'GroundLayer': '2', 'MaxSlope': 60, 'ClearedObjects': '', 'ClearedMargin': 10, 'MinGroundZ': 40, 'MaxGroundZ': 100000,
+    'Coverage': 'Everywhere', 'GroundLayer': '2', 'MaxSlope': 60, 'ClearedObjects': 'Road', 'ClearedMargin': 1500, 'MinGroundZ': 40, 'MaxGroundZ': 100000,
     'TrunkCollisions': False, 'TrunkDiameter': 16, 'DrawDistance': 24000, 'FarModel': '', 'FarModelDistance': 3000,
     'WindStrength': 0, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': ''})
 add_custom('Plants', 'Grass', 'Terrain3D::TerrainGrass', {
-    'Density': 110, 'BladeHeight': 11, 'BladeWidth': 2.2, 'BaseColor': '58;78;26', 'TipColor': '150;170;70', 'Seed': 1, 'GroundLayer': '1',
+    'Density': 110, 'BladeHeight': 10, 'BladeWidth': 1.5, 'BaseColor': '58;78;26', 'TipColor': '150;170;70', 'Seed': 1, 'GroundLayer': '1',
     'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -6, 'WindStrength': 0.8, 'WindSpeed': 2, 'BendingObject': 'Car', 'FadeDistance': 800})
 place_on_map('Grass', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 outer = map_data['outer']

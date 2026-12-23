@@ -187,7 +187,8 @@ interface_layers = [layer('Interface'), layer('TouchControls')]
 scene_variables = [
     variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
     variable('Wetness', 0), variable('Nitro', 2), variable('IsNitroUsed', False), variable('IsLapValid', False),
-    variable('BestLap', 0), variable('DriftPoints', 0), variable('FieldOfView', 64), variable('IsSoundOn', True),
+    variable('BestLap', 0), variable('DriftPoints', 0), variable('FieldOfView', 64), variable('IsSoundOn', True), variable('MustGoBackToRoad', False),
+    variable('RoadSide', 0),
 ]
 object_groups = []
 extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
@@ -216,17 +217,20 @@ events = [
             act('ResetTimer', '', '"Lap"'),
             act('HideLayer', '', '"TouchControls"'),
         ]),
-        event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [act('ShowLayer', '', '"TouchControls"')], [
-            comment('The dial makes room for the pedals.'),
-            event([], [act('Hide', name) for name in ('Needle', 'GearText', 'NitroIcon', 'NitroBarBackground', 'NitroBar')] + [
-                act('SetXY', 'SpeedText', '=', 'SceneWindowWidth() / 2 - SpeedText.Width() / 2', '=', '24')]),
+        event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [
+            act('ShowLayer', '', '"TouchControls"'),
+            *[act('Hide', name) for name in ('Dial', 'Needle', 'GearText', 'NitroIcon')],
+            act('SetXY', 'NitroBarBackground', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
+            act('SetXY', 'NitroBar', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
         ]),
-        event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no')]),
+        comment('Lighter visuals for phones.'),
+        event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'), act('Hide', 'Grass')]),
     ]),
     group('Ground under the car', [
         event([], [
             set_number('PreviousRoadDistance', '=', 'RoadDistance'),
             set_number('RoadDistance', '=', 'Road.DistanceAt(%s, %s)' % (CAR_X, CAR_Y)),
+            set_number('RoadSide', '=', 'abs(Road.SideAt(%s, %s))' % (CAR_X, CAR_Y)),
             set_number('Speed', '=', 'Car.Physics3D::LinearVelocityLength() / 20 * 3.6'),
             set_number('Paved', '=', 'Road.PavedAt(RoadDistance)'),
             set_number('Wetness', '=', 'Road.WetnessAt(%s, %s)' % (CAR_X, CAR_Y)),
@@ -239,6 +243,12 @@ events = [
         ]),
         event([is_true('max(Paved, Wetness)', '>', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"235;238;240"', '')]),
         event([is_true('max(Paved, Wetness)', '<=', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"216;188;150"', '')]),
+    ]),
+    group('Slower off the road', [
+        comment('Plants and soft ground slow the car down, above 25 km/h.'),
+        event([is_number('RoadSide', '>', '135'), is_number('Speed', '>', '25')], [
+            act('Physics3D::Physics3DBehavior::ApplyForceAtCenter', 'Car', 'Physics3D', '-Car.Physics3D::LinearVelocityX() * 32',
+                '-Car.Physics3D::LinearVelocityY() * 32', '0')]),
     ]),
     group('Nitro', [
         event([], [set_flag('IsNitroUsed', False)]),
@@ -285,11 +295,13 @@ events = [
         ]),
     ]),
     group('Put the car back on the road', [
-        event([any_of(is_key_pressed_now('r'), is_true('Car.Object3D::Z()', '<', '-30'), cond('CompareTimer', '', '"Flipped"', '>', '2'))],
-              [*put_on_road, act('RemoveTimer', '', '"Flipped"')]),
+        event([any_of(is_key_pressed_now('r'), cond('CompareTimer', '', '"Flipped"', '>', '2'))], [set_flag('MustGoBackToRoad', True)]),
+        event([is_true('Car.Object3D::Z()', '<', '-30')], [set_flag('MustGoBackToRoad', True)]),
+        event([cond('MouseButtonFromTextReleased', '', '"Left"'), cond('IsCursorOnObject', 'RestartButton', '', '', '')],
+              [set_flag('MustGoBackToRoad', True)]),
         event([is_true('abs(Car.Object3D::RotationX())', '<', '70')], [act('RemoveTimer', '', '"Flipped"')]),
         event([is_true('abs(Car.Object3D::RotationX())', '>=', '70'), is_true('TimerElapsedTime("Flipped")', '<=', '0')], [act('ResetTimer', '', '"Flipped"')]),
-        event([cond('MouseButtonFromTextReleased', '', '"Left"'), cond('IsCursorOnObject', 'RestartButton', '', '', '')], put_on_road),
+        event([is_flag('MustGoBackToRoad')], [*put_on_road, act('RemoveTimer', '', '"Flipped"'), set_flag('MustGoBackToRoad', False)]),
     ]),
     group('Camera', [
         comment('A wider view with the speed, and even more with the nitro.'),
@@ -307,6 +319,10 @@ events = [
             act('SetAngle', 'Compass', '=', '-CameraAngle("", 0)'),
             set_text('LapText', '"Lap " + ToString(floor(TimerElapsedTime("Lap") / 60)) + ":" + SubStr(ToString(100 + floor(mod(TimerElapsedTime("Lap"), 60))), 1, 2)'),
         ]),
+        comment('The dial is hidden with touch controls: the speed goes to the top of the screen.'),
+        event([cond('LayerVisible', '', '"TouchControls"')], [
+            set_text('SpeedText', 'ToString(round(Speed)) + " km/h"'),
+            act('SetXY', 'SpeedText', '=', 'SceneWindowWidth() / 2 - SpeedText.Width() / 2', '=', '18')]),
         event([is_true('Car.PhysicsCar3D::CurrentGear()', '<', '0')], [set_text('GearText', '"R"')]),
         event([is_number('BestLap', '>', '0')], [
             set_text('LapText', 'LapText.Text::Value() + "   Best " + ToString(floor(BestLap / 60)) + ":" + SubStr(ToString(100 + floor(mod(BestLap, 60))), 1, 2)')]),

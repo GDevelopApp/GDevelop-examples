@@ -1,0 +1,28 @@
+// The car accelerates, goes faster with the nitro, slows down off the road, and comes back on the road.
+harness.setTimeoutMs(100000);
+await harness.goToScene('Race');
+const speed = () => harness.getSceneVariable('Speed').value;
+await harness.stepFrames(60);
+harness.assert(speed() < 5, 'The car waits at the start');
+harness.setKeyPressed('Up', true);
+await harness.stepFrames(200);
+const speedBefore = speed();
+harness.assert(speedBefore > 70, `More than 70 km/h in 3 seconds (${Math.round(speedBefore)})`);
+harness.setKeyPressed('LShift', true);
+await harness.stepFrames(60);
+harness.assert(speed() > speedBefore + 15, `Faster with the nitro (${Math.round(speed())})`);
+harness.assert(harness.getSceneVariable('Nitro').value < 1.5, 'The nitro is used');
+await harness.takeScreenshot('nitro');
+harness.setKeyPressed('LShift', false);
+harness.setKeyPressed('Up', false);
+
+const car = harness.getRuntimeObject('Car');
+harness.setObjectPosition(car.id, car.getX(), car.getY() - 700, car.getZ() + 60);
+await harness.stepFrames(90);
+harness.assert(harness.getSceneVariable('RoadSide').value > 300, 'The car is off the road');
+harness.setKeyPressed('r', true);
+await harness.stepFrames(3);
+harness.setKeyPressed('r', false);
+await harness.stepFrames(30);
+harness.assert(harness.getSceneVariable('RoadSide').value < 30, 'R puts the car back on the road');
+harness.assert(speed() < 15, 'The car is stopped');
