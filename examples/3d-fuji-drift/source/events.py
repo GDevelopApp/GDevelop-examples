@@ -244,6 +244,7 @@ events = [
             act('EnableLayerEffect', '', '""', '"Mood"', 'no'),
             act('EnableLayerEffect', '', '""', '"Contact shadows"', 'no'),
             act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0'),
+            act('SetLayerEffectStringParameter', '', '""', '"Sun"', '"shadowQuality"', '"medium"'),
             act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', 'no', '')]),
     ]),
     group('Ground under the car', [
