@@ -84,7 +84,7 @@ for (name, model, far_model, size, low, high, slope, layer, distance, far_distan
         'ClearedMargin': 30 if shadow else 8, 'MinGroundZ': 4, 'MaxGroundZ': 100000,
         'TrunkCollisions': name in ('Cedars', 'Maples', 'Cherries'), 'TrunkDiameter': 16, 'DrawDistance': distance,
         'FarModel': resource(far_model + '.glb', 'model3D') if far_model else '', 'FarModelDistance': far_distance,
-        'WindStrength': wind, 'CastShadow': shadow, 'ReceiveShadow': True, 'Edits': '', 'PaintData': mask['paint']},
+        'WindStrength': wind, 'LeafTranslucency': 0.8, 'CastShadow': shadow, 'ReceiveShadow': True, 'Edits': '', 'PaintData': mask['paint']},
         [physics(friction=0.2)] if name in ('Cedars', 'Maples', 'Cherries') else [])
     place_on_map(name, main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 add_custom('Plants', 'FarForest', 'Terrain3D::ScatteredModels', {
@@ -92,9 +92,9 @@ add_custom('Plants', 'FarForest', 'Terrain3D::ScatteredModels', {
     'Size': 0, 'MinScale': 0.8, 'MaxScale': 1.3, 'RandomRotation': True, 'RandomTint': '225;235;190', 'Density': 0.022, 'Seed': 2,
     'Coverage': 'Everywhere', 'GroundLayer': '2', 'MaxSlope': 60, 'ClearedObjects': 'Road', 'ClearedMargin': 1500, 'MinGroundZ': 40, 'MaxGroundZ': 100000,
     'TrunkCollisions': False, 'TrunkDiameter': 16, 'DrawDistance': 24000, 'FarModel': '', 'FarModelDistance': 3000,
-    'WindStrength': 0, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': ''})
+    'WindStrength': 0, 'LeafTranslucency': 0.5, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': ''})
 add_custom('Plants', 'Grass', 'Terrain3D::TerrainGrass', {
-    'Density': 110, 'BladeHeight': 10, 'BladeWidth': 1.5, 'BaseColor': '58;78;26', 'TipColor': '150;170;70', 'Seed': 1, 'GroundLayer': '1',
+    'Density': 110, 'BladeHeight': 10, 'BladeWidth': 1.5, 'BaseColor': '58;78;26', 'TipColor': '150;170;70', 'LeafTranslucency': 0.6, 'Seed': 1, 'GroundLayer': '1',
     'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -6, 'WindStrength': 0.8, 'WindSpeed': 2, 'BendingObject': 'Car', 'FadeDistance': 1100})
 # Ferns under all the trees of the forest, on the ground covered by leaves.
 add_custom('Plants', 'Undergrowth', 'Terrain3D::ScatteredModels', {
@@ -102,10 +102,10 @@ add_custom('Plants', 'Undergrowth', 'Terrain3D::ScatteredModels', {
     'MinScale': 0.7, 'MaxScale': 1.4, 'RandomRotation': True, 'RandomTint': '190;205;130', 'Density': 2.2, 'Seed': 3,
     'Coverage': 'Everywhere', 'GroundLayer': '2', 'MaxSlope': 70, 'ClearedObjects': cleared_objects, 'ClearedMargin': 10, 'MinGroundZ': 4,
     'MaxGroundZ': 100000, 'TrunkCollisions': False, 'TrunkDiameter': 16, 'DrawDistance': 2600, 'FarModel': '', 'FarModelDistance': 3000,
-    'WindStrength': 1, 'CastShadow': False, 'ReceiveShadow': True, 'Edits': '', 'PaintData': ''})
+    'WindStrength': 1, 'LeafTranslucency': 0.8, 'CastShadow': False, 'ReceiveShadow': True, 'Edits': '', 'PaintData': ''})
 place_on_map('Undergrowth', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 add_custom('Plants', 'ForestGrass', 'Terrain3D::TerrainGrass', {
-    'Density': 95, 'BladeHeight': 9, 'BladeWidth': 1.6, 'BaseColor': '20;34;14', 'TipColor': '74;104;44', 'Seed': 2, 'GroundLayer': '2',
+    'Density': 95, 'BladeHeight': 9, 'BladeWidth': 1.6, 'BaseColor': '20;34;14', 'TipColor': '74;104;44', 'LeafTranslucency': 0.6, 'Seed': 2, 'GroundLayer': '2',
     'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -4, 'WindStrength': 0.5, 'WindSpeed': 1.6, 'BendingObject': 'Car', 'FadeDistance': 1000})
 place_on_map('ForestGrass', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 place_on_map('Grass', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))

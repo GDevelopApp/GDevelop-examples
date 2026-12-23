@@ -70,12 +70,14 @@ base_layer = layer('', [
            {'color': '255;226;182', 'top': 'Z+', 'shadowQuality': 'high', 'shadowRenderingMode': 'fittedToCameraView'},
            {'isCastingShadow': True}),
     effect('ExponentialFog', 'Haze', {'density': 0.00003}, {'color': '170;194;220'}),
+    effect('N8AO', 'Contact shadows', {'radius': 45, 'intensity': 2.5, 'distanceFalloff': 4, 'brightAreasPreservation': 0.8}, {'color': '0;0;0', 'quality': 'Performance'}),
     effect('LightShafts', 'Sun rays', {'intensity': 0.22, 'distance': 1800, 'hazeDensity': 1.4}, {'color': '255;226;182'}),
     effect('Bloom', 'Glow', {'strength': 0.12, 'radius': 0.5, 'threshold': 0.92}),
     effect('ToneMapping', 'Tone mapping', {'exposure': 1}, {'mode': 'ACESFilmic'}),
     effect('HueAndSaturation', 'Softer colors', {'hue': 0, 'saturation': -0.08}),
     effect('ColorGrading', 'Mood', {'contrast': 0.15, 'sharpness': 0.35, 'vignette': 0.28, 'grain': 0.12},
            {'shadowsColor': '118;128;140', 'highlightsColor': '134;129;120'}),
+    effect('AdaptiveResolution', 'Smooth on slow devices', {'targetFramerate': 60, 'minimumResolution': 60, 'maximumResolution': 100}),
 ], camera3DFarPlaneDistance=90000, camera3DNearPlaneDistance=6, camera3DFieldOfView=64)
 
 exec(compile(open(os.path.join(HERE, 'events.py')).read(), 'events.py', 'exec'))

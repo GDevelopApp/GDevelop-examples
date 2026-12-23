@@ -236,6 +236,7 @@ events = [
         event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'),
             act('EnableLayerEffect', '', '""', '"Sun rays"', 'no'), act('Hide', 'Grass'), act('Hide', 'ForestGrass'),
             act('EnableLayerEffect', '', '""', '"Mood"', 'no'),
+            act('EnableLayerEffect', '', '""', '"Contact shadows"', 'no'),
             act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0'),
             act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', 'no', '')]),
     ]),
