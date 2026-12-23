@@ -1,0 +1,5 @@
+interface_layers = [layer('Interface')]
+events = []
+scene_variables = []
+object_groups = []
+extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'PhysicsCar3DKeyMapper', 'ThirdPersonCamera']
