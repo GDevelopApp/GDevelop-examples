@@ -174,7 +174,7 @@ def child_sprite(file):
 
 
 add_object('Touch controls', {
-    'name': 'Joystick', 'type': 'SpriteMultitouchJoystick::SpriteMultitouchJoystick', 'variant': '', 'behaviors': [BOTTOM_LEFT],
+    'name': 'Joystick', 'type': 'SpriteMultitouchJoystick::SpriteMultitouchJoystick', 'variant': '', 'behaviors': [],
     'content': {'ControllerIdentifier': 1, 'JoystickIdentifier': 'Primary', 'DeadZoneRadius': 0.1},
     'childrenContent': {'Border': child_sprite('joystick-border.png'), 'Thumb': child_sprite('joystick-thumb.png')}})
 pedal = {'name': 'Pedal', 'type': 'MultitouchDrivingControls::Pedal', 'ControllerIdentifier': 1, 'JoystickIdentifier': 'Secondary'}
@@ -228,10 +228,16 @@ events = [
         ]),
         event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [
             act('ShowLayer', '', '"TouchControls"'),
+            act('Hide', 'Joystick'),
+            act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::ActivateControl', 'Joystick', '', ''),
             *[act('Hide', name) for name in ('Dial', 'Needle', 'GearText', 'NitroIcon')],
             act('SetXY', 'NitroBarBackground', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
             act('SetXY', 'NitroBar', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
         ]),
+        comment('The joystick appears under the thumb, anywhere on the left of the screen.'),
+        event([cond('SystemInfo::HasTouchScreen', ''),
+               cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'Joystick', '"Left"', '')], [
+            act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::TeleportAndPress', 'Joystick', '')]),
         comment('Lighter visuals for phones.'),
         event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'),
             act('EnableLayerEffect', '', '""', '"Sun rays"', 'no'), act('Hide', 'Grass'), act('Hide', 'ForestGrass'),
@@ -246,7 +252,7 @@ events = [
             set_number('RoadDistance', '=', 'Road.DistanceAt(%s, %s)' % (CAR_X, CAR_Y)),
             set_number('RoadSide', '=', 'abs(Road.SideAt(%s, %s))' % (CAR_X, CAR_Y)),
             set_number('Speed', '=', 'Car.Physics3D::LinearVelocityLength() / 20 * 3.6'),
-            set_number('Paved', '=', 'Road.PavedAt(RoadDistance)'),
+            set_number('Paved', '=', 'Road.PavedAt(%s, %s)' % (CAR_X, CAR_Y)),
             set_number('Wetness', '=', 'Road.WetnessAt(%s, %s)' % (CAR_X, CAR_Y)),
         ]),
         comment('Less dust on grass, asphalt and wet dirt, and none of its tracks.'),

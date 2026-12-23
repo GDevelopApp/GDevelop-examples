@@ -95,7 +95,7 @@ def add_model(folder, name, file, scale=SCALE, behaviors=(), material='StandardW
 
 def add_custom(folder, name, object_type, content, behaviors=()):
     return add_object(folder, {'name': name, 'type': object_type, 'variant': '', 'content': content,
-                               'childrenContent': {}, 'behaviors': list(behaviors)})
+                               'behaviors': list(behaviors)})
 
 
 def place(name, x, y, z=0, angle=0, size=None, layer='', z_order=1, locked=True, opacity=255):
