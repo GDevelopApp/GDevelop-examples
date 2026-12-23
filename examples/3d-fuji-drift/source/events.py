@@ -43,6 +43,15 @@ def is_number(name, sign, value):
     return cond('NumberVariable', name, sign, value)
 
 
+def layer_effect(name, parameter, value):
+    return act('SetLayerEffectParameter', '', '""', '"%s"' % name, '"%s"' % parameter, value)
+
+
+def layer_effect_color(name, parameter, color, forest_color):
+    parts = ['ToString(round(%s + %s * ForestShade))' % (a, b - a) for a, b in zip(color, forest_color)]
+    return act('SetLayerEffectStringParameter', '', '""', '"%s"' % name, '"%s"' % parameter, ' + ";" + '.join(parts))
+
+
 def set_flag(name, value):
     return act('SetBooleanVariable', name, 'True' if value else 'False', '')
 
@@ -186,12 +195,12 @@ interface_layers = [layer('Interface'), layer('TouchControls')]
 # The gears, the friction or the camera are settings of the behaviors of the car: only the rules of the game are here.
 scene_variables = [
     variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
-    variable('Wetness', 0), variable('Nitro', 2), variable('IsNitroUsed', False), variable('IsLapValid', False),
+    variable('Wetness', 0), variable('DustAmount', 0), variable('ForestShade', 0), variable('Nitro', 2), variable('IsNitroUsed', False), variable('IsLapValid', False),
     variable('BestLap', 0), variable('DriftPoints', 0), variable('FieldOfView', 64), variable('IsSoundOn', True), variable('MustGoBackToRoad', False),
     variable('RoadSide', 0),
 ]
 object_groups = []
-extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
+extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'Reflections3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
                    'MultitouchDrivingControls', 'ThirdPersonCamera']
 
 CAR_X, CAR_Y = 'Car.CenterX()', 'Car.CenterY()'
@@ -224,7 +233,11 @@ events = [
             act('SetXY', 'NitroBar', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
         ]),
         comment('Lighter visuals for phones.'),
-        event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'), act('Hide', 'Grass')]),
+        event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'),
+            act('EnableLayerEffect', '', '""', '"Sun rays"', 'no'), act('Hide', 'Grass'), act('Hide', 'ForestGrass'),
+            act('EnableLayerEffect', '', '""', '"Mood"', 'no'),
+            act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0'),
+            act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', 'no', '')]),
     ]),
     group('Ground under the car', [
         event([], [
@@ -235,14 +248,30 @@ events = [
             set_number('Paved', '=', 'Road.PavedAt(RoadDistance)'),
             set_number('Wetness', '=', 'Road.WetnessAt(%s, %s)' % (CAR_X, CAR_Y)),
         ]),
-        comment('Less dust on asphalt and wet dirt, and none of its tracks.'),
+        comment('Less dust on grass, asphalt and wet dirt, and none of its tracks.'),
         event([], [
-            act('CarEffects3D::WheelDust::SetDustAmount', 'Car', 'WheelDust', '1 - 0.6 * max(Paved, Wetness)', '0.35 * (1 - max(Paved, Wetness))', ''),
+            set_number('DustAmount', '=', '0.9 * (1 - 0.75 * max(Paved, Wetness))'),
+        ]),
+        event([is_number('RoadSide', '>', '135')], [set_number('DustAmount', '=', '0.2')]),
+        event([], [
+            act('CarEffects3D::WheelDust::SetDustAmount', 'Car', 'WheelDust', 'DustAmount', '0.35 * DustAmount', ''),
             act('CarEffects3D::TireTracks::SetRollingOpacity', 'Car', 'TireTracks', '0.18 * (1 - Paved)', ''),
             act('CarEffects3D::EngineSound::SetGround', 'Car', 'EngineSound', '1 - Paved', 'Wetness', ''),
         ]),
         event([is_true('max(Paved, Wetness)', '>', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"235;238;240"', '')]),
         event([is_true('max(Paved, Wetness)', '<=', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"216;188;150"', '')]),
+    ]),
+    group('Darker and mistier in the forest', [
+        comment('The road is wet where the forest is dense. ForestShade slowly goes from 0 (open fields) to 1 (forest).'),
+        event([], [
+            set_number('ForestShade', '=', 'lerp(ForestShade, clamp(Wetness * 1.6, 0, 1), 1 - exp(-1.2 * TimeDelta()))'),
+            layer_effect('Haze', 'density', '0.00003 + 0.00012 * ForestShade'),
+            layer_effect_color('Haze', 'color', (170, 194, 220), (104, 126, 132)),
+            layer_effect('Sky light', 'intensity', '0.45 + 0.25 * ForestShade'),
+            layer_effect('Sky', 'environmentIntensity', '0.75 + 0.15 * ForestShade'),
+            layer_effect('Sun', 'intensity', '1.35 + 0.45 * ForestShade'),
+            layer_effect('Sun rays', 'intensity', '0.22 + 0.2 * ForestShade'),
+        ]),
     ]),
     group('Slower off the road', [
         comment('Plants and soft ground slow the car down, above 25 km/h.'),

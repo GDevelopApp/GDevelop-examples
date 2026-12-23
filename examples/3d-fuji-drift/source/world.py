@@ -54,20 +54,20 @@ plants = [
     ('YoungCedars', 'cedar-young', 'cedar-far', 90, 0.6, 1.3, 75, '0', 6000, 900, True, 1),
     ('Maples', 'maple', 'maple-far', 105, 0.65, 1.35, 75, '0', 20000, 1000, True, 1),
     ('Cherries', 'cherry', 'cherry-far', 95, 0.75, 1.15, 75, '0', 16000, 1500, True, 1),
-    ('Bushes', 'bushes', '', 100, 0.6, 1.4, 75, '0', 2600, 0, False, 1),
-    ('Shrubs', 'shrubs', '', 100, 0.7, 1.5, 75, '0', 2400, 0, False, 1.4),
-    ('Ferns', 'ferns', '', 100, 0.7, 1.3, 75, '0', 1700, 0, False, 1.2),
-    ('Foxtails', 'foxtails', '', 100, 0.8, 1.6, 75, '0', 1800, 0, False, 2),
-    ('Flowers', 'flowers-meadow', '', 100, 0.8, 1.5, 75, '0', 1600, 0, False, 1.6),
+    ('Bushes', 'bushes', '', 100, 0.6, 1.4, 75, '0', 3600, 0, False, 1),
+    ('Shrubs', 'shrubs', '', 100, 0.7, 1.4, 75, '0', 3200, 0, False, 1.4),
+    ('Ferns', 'ferns', '', 100, 0.8, 1.5, 75, '0', 2800, 0, False, 1.2),
+    ('Foxtails', 'foxtails', '', 100, 0.8, 1.6, 75, '0', 2400, 0, False, 2),
+    ('Flowers', 'flowers-meadow', '', 100, 0.8, 1.5, 75, '0', 2300, 0, False, 1.6),
     ('Hydrangeas', 'hydrangea', '', 100, 1.4, 2.1, 75, '0', 3000, 0, False, 0.6),
     ('Azaleas', 'azalea', '', 100, 1, 2, 75, '0', 3000, 0, False, 0.5),
-    ('Tufts', 'tufts', '', 100, 0.7, 1.4, 70, '1', 2200, 0, False, 1.8),
+    ('Tufts', 'tufts', '', 100, 0.7, 1.4, 70, '1', 3200, 0, False, 1.8),
     ('Sunflowers', 'sunflowers', '', 100, 0.85, 1.15, 70, '0', 5000, 0, False, 1),
     ('RiceField', 'rice', '', 100, 0.8, 1.1, 70, '0', 3600, 0, False, 1.5),
     ('Rocks', 'rocks', '', 100, 0.35, 1.5, 90, '0', 4000, 0, False, 0),
 ]
 # Small plants are drawn as clusters: fewer of them are needed. Copies in a square of 100 x 100 pixels.
-densities = {'Bushes': 2, 'Shrubs': 2.4, 'Ferns': 2.4, 'Foxtails': 2.4, 'Flowers': 2.6, 'Tufts': 7, 'Sunflowers': 2.4,
+densities = {'Bushes': 2, 'Shrubs': 3, 'Ferns': 4.5, 'Foxtails': 2.4, 'Flowers': 2.6, 'Tufts': 7, 'Sunflowers': 2.4,
              'RiceField': 2, 'Rocks': 1.2}
 masks = {'RiceField': 'Rice'}
 # Nothing grows on the road and in the buildings.
@@ -95,7 +95,19 @@ add_custom('Plants', 'FarForest', 'Terrain3D::ScatteredModels', {
     'WindStrength': 0, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': ''})
 add_custom('Plants', 'Grass', 'Terrain3D::TerrainGrass', {
     'Density': 110, 'BladeHeight': 10, 'BladeWidth': 1.5, 'BaseColor': '58;78;26', 'TipColor': '150;170;70', 'Seed': 1, 'GroundLayer': '1',
-    'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -6, 'WindStrength': 0.8, 'WindSpeed': 2, 'BendingObject': 'Car', 'FadeDistance': 800})
+    'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -6, 'WindStrength': 0.8, 'WindSpeed': 2, 'BendingObject': 'Car', 'FadeDistance': 1100})
+# Ferns under all the trees of the forest, on the ground covered by leaves.
+add_custom('Plants', 'Undergrowth', 'Terrain3D::ScatteredModels', {
+    'Model': resource('ferns.glb', 'model3D'), 'ModelUpAxis': 'Y', 'ModelAnchor': 'ModelOrigin', 'ScaleFactor': SCALE, 'Size': 0,
+    'MinScale': 0.7, 'MaxScale': 1.4, 'RandomRotation': True, 'RandomTint': '190;205;130', 'Density': 2.2, 'Seed': 3,
+    'Coverage': 'Everywhere', 'GroundLayer': '2', 'MaxSlope': 70, 'ClearedObjects': cleared_objects, 'ClearedMargin': 10, 'MinGroundZ': 4,
+    'MaxGroundZ': 100000, 'TrunkCollisions': False, 'TrunkDiameter': 16, 'DrawDistance': 2600, 'FarModel': '', 'FarModelDistance': 3000,
+    'WindStrength': 1, 'CastShadow': False, 'ReceiveShadow': True, 'Edits': '', 'PaintData': ''})
+place_on_map('Undergrowth', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
+add_custom('Plants', 'ForestGrass', 'Terrain3D::TerrainGrass', {
+    'Density': 95, 'BladeHeight': 9, 'BladeWidth': 1.6, 'BaseColor': '20;34;14', 'TipColor': '74;104;44', 'Seed': 2, 'GroundLayer': '2',
+    'MaxSlope': 60, 'ClearedObjects': cleared_objects, 'ClearedMargin': -4, 'WindStrength': 0.5, 'WindSpeed': 1.6, 'BendingObject': 'Car', 'FadeDistance': 1000})
+place_on_map('ForestGrass', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 place_on_map('Grass', main['x'], main['z'], main['y'], size=(main['size'] * SCALE, main['size'] * SCALE, 200))
 outer = map_data['outer']
 place_on_map('FarForest', outer['x'], outer['z'], outer['y'], size=(outer['size'] * SCALE, outer['size'] * SCALE, 200))
