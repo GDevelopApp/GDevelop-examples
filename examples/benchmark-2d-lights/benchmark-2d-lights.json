@@ -3929,20 +3929,7 @@
           "renderingType": "",
           "visibility": true,
           "cameras": [],
-          "effects": [
-            {
-              "effectType": "Lighting::GlobalIllumination",
-              "name": "Global illumination",
-              "doubleParameters": {
-                "intensity": 1,
-                "lightSourceSize": 0.1,
-                "resolution": 0.5,
-                "margin": 100
-              },
-              "stringParameters": {},
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": []
@@ -6725,20 +6712,7 @@
           "renderingType": "",
           "visibility": true,
           "cameras": [],
-          "effects": [
-            {
-              "effectType": "Lighting::GlobalIllumination",
-              "name": "Global illumination",
-              "doubleParameters": {
-                "intensity": 1,
-                "lightSourceSize": 0.1,
-                "resolution": 0.5,
-                "margin": 100
-              },
-              "stringParameters": {},
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": []
@@ -12187,20 +12161,7 @@
           "renderingType": "",
           "visibility": true,
           "cameras": [],
-          "effects": [
-            {
-              "effectType": "Lighting::GlobalIllumination",
-              "name": "Global illumination",
-              "doubleParameters": {
-                "intensity": 1,
-                "lightSourceSize": 0.1,
-                "resolution": 0.5,
-                "margin": 100
-              },
-              "stringParameters": {},
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": []
@@ -12231,9 +12192,6 @@
         "  : { warmupFrames: 30, frames: 120 };",
         "harness.setTimeoutMs(180000);",
         "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
         "harness.assert(harness.getObjects('Wall').length > 100, 'The walls are in the dungeon.');",
         "// The GPU draws in parallel of the game: wait for it at the end of each frame",
         "// (reading a pixel waits for the drawing to be done), so that the measured",
@@ -12276,9 +12234,6 @@
         "  : { warmupFrames: 30, frames: 120 };",
         "harness.setTimeoutMs(180000);",
         "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
         "// The GPU draws in parallel of the game: wait for it at the end of each frame",
         "// (reading a pixel waits for the drawing to be done), so that the measured",
         "// time includes the drawing of the lights.",
@@ -12320,9 +12275,6 @@
         "  : { warmupFrames: 30, frames: 120 };",
         "harness.setTimeoutMs(180000);",
         "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
         "harness.setMousePosition(700, 300);",
         "harness.assert(harness.getObjects('Crate').length === 320, 'The room has its 320 crates.');",
         "// The GPU draws in parallel of the game: wait for it at the end of each frame",
@@ -12344,7 +12296,7 @@
       ]
     },
     {
-      "description": "The crowded room, with 55 more lights: the cost of the lights without global illumination grows with their number.",
+      "description": "The crowded room, with 55 more lights: the cost of the lights grows with their number.",
       "name": "Benchmark: crowded room with 64 lights",
       "type": "gameplay",
       "source": [
@@ -12366,9 +12318,6 @@
         "  : { warmupFrames: 30, frames: 120 };",
         "harness.setTimeoutMs(180000);",
         "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
         "harness.setMousePosition(700, 300);",
         "for (let i = 0; i < 55; i++) {",
         "  const light = scene.createObject(i % 2 === 0 ? 'WarmLight' : 'ColdLight');",
@@ -12389,98 +12338,6 @@
         "};",
         "try {",
         "  await harness.benchmark(\"Crowded room with 64 lights\", benchmarkOptions);",
-        "} finally {",
-        "  sceneRendererPrototype.render = render;",
-        "}",
-        "harness.assert(harness.getCurrentRuntimeScene() === scene, 'The game is still running.');"
-      ]
-    },
-    {
-      "description": "The crowded room, with the global illumination computed only on the screen, without margin around it.",
-      "name": "Benchmark: crowded room, global illumination without margin",
-      "type": "gameplay",
-      "source": [
-        "harness.setRandomSeed(1);",
-        "await harness.goToScene(\"Crowded Room\");",
-        "// Without a GPU (like in the CI of the examples), the drawing is emulated by",
-        "// the CPU and takes seconds per frame: a few frames at a small resolution",
-        "// check that the benchmark still runs. Elsewhere, the game is measured at a",
-        "// fixed resolution, so that every device draws the same view.",
-        "const gl = harness.getCurrentRuntimeScene().getGame().getRenderer().getPIXIRenderer().gl;",
-        "const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');",
-        "const rendererName = gl.getParameter(gl.RENDERER) + (debugInfo ? ' ' + gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : '');",
-        "const isRenderedWithoutGpu = /SwiftShader|llvmpipe|softpipe/i.test(rendererName);",
-        "console.log('Renderer: ' + rendererName);",
-        "if (isRenderedWithoutGpu) harness.setGameResolutionSize(160, 90);",
-        "else harness.setGameResolutionSize(1280, 720);",
-        "const benchmarkOptions = isRenderedWithoutGpu",
-        "  ? { warmupFrames: 10, frames: 30 }",
-        "  : { warmupFrames: 30, frames: 120 };",
-        "harness.setTimeoutMs(180000);",
-        "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
-        "harness.setMousePosition(700, 300);",
-        "scene.getLayer('Lighting').setEffectDoubleParameter('Global illumination', 'margin', 0);",
-        "// The GPU draws in parallel of the game: wait for it at the end of each frame",
-        "// (reading a pixel waits for the drawing to be done), so that the measured",
-        "// time includes the drawing of the lights.",
-        "const pixel = new Uint8Array(4);",
-        "const sceneRendererPrototype = gdjs.RuntimeScenePixiRenderer.prototype;",
-        "const render = sceneRendererPrototype.render;",
-        "sceneRendererPrototype.render = function (options) {",
-        "  render.call(this, options);",
-        "  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);",
-        "};",
-        "try {",
-        "  await harness.benchmark(\"Crowded room, global illumination without margin\", benchmarkOptions);",
-        "} finally {",
-        "  sceneRendererPrototype.render = render;",
-        "}",
-        "harness.assert(harness.getCurrentRuntimeScene() === scene, 'The game is still running.');"
-      ]
-    },
-    {
-      "description": "The crowded room, with the global illumination computed at a quarter of the screen resolution, instead of half.",
-      "name": "Benchmark: crowded room, global illumination at a quarter of the resolution",
-      "type": "gameplay",
-      "source": [
-        "harness.setRandomSeed(1);",
-        "await harness.goToScene(\"Crowded Room\");",
-        "// Without a GPU (like in the CI of the examples), the drawing is emulated by",
-        "// the CPU and takes seconds per frame: a few frames at a small resolution",
-        "// check that the benchmark still runs. Elsewhere, the game is measured at a",
-        "// fixed resolution, so that every device draws the same view.",
-        "const gl = harness.getCurrentRuntimeScene().getGame().getRenderer().getPIXIRenderer().gl;",
-        "const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');",
-        "const rendererName = gl.getParameter(gl.RENDERER) + (debugInfo ? ' ' + gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : '');",
-        "const isRenderedWithoutGpu = /SwiftShader|llvmpipe|softpipe/i.test(rendererName);",
-        "console.log('Renderer: ' + rendererName);",
-        "if (isRenderedWithoutGpu) harness.setGameResolutionSize(160, 90);",
-        "else harness.setGameResolutionSize(1280, 720);",
-        "const benchmarkOptions = isRenderedWithoutGpu",
-        "  ? { warmupFrames: 10, frames: 30 }",
-        "  : { warmupFrames: 30, frames: 120 };",
-        "harness.setTimeoutMs(180000);",
-        "const scene = harness.getCurrentRuntimeScene();",
-        "// The global illumination effect of the lighting layer is only known by the",
-        "// versions of the game engine having it: the others draw the lights without it.",
-        "console.log('Global illumination: ' + !!(gdjs.LightingGlobalIllumination && gdjs.LightingGlobalIllumination.getActiveForLayer(scene.getLayer('Lighting'))));",
-        "harness.setMousePosition(700, 300);",
-        "scene.getLayer('Lighting').setEffectDoubleParameter('Global illumination', 'resolution', 0.25);",
-        "// The GPU draws in parallel of the game: wait for it at the end of each frame",
-        "// (reading a pixel waits for the drawing to be done), so that the measured",
-        "// time includes the drawing of the lights.",
-        "const pixel = new Uint8Array(4);",
-        "const sceneRendererPrototype = gdjs.RuntimeScenePixiRenderer.prototype;",
-        "const render = sceneRendererPrototype.render;",
-        "sceneRendererPrototype.render = function (options) {",
-        "  render.call(this, options);",
-        "  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);",
-        "};",
-        "try {",
-        "  await harness.benchmark(\"Crowded room, global illumination at a quarter of the resolution\", benchmarkOptions);",
         "} finally {",
         "  sceneRendererPrototype.render = render;",
         "}",
