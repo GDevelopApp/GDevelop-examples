@@ -30,7 +30,7 @@ add_custom('Landscape', 'Road', 'Road3D::Road', {
     'Points': map_data['road'], 'IsLoop': True, 'SegmentLength': 50, 'RoadWidth': 236, 'EdgeSoftness': 46, 'EdgeDrop': 3,
     'TrackOffset': 17, 'RutDepth': 2, 'Texture': resource('road-dirt.webp'), 'NormalMap': resource('road-dirt-normal.webp'),
     'TextureSize': 110, 'Color': '255;236;214', 'PavedSections': map_data['paved'], 'PavedTexture': resource('road-asphalt.webp'),
-    'PavedColor': '215;215;220', 'Wetness': 1, 'Puddles': 0.85}, [physics(friction=1.5)])
+    'PavedColor': '215;215;220', 'Wetness': 1, 'Puddles': 0.85}, [physics(friction=1.25)])
 place('Road', 0, 0, 0, size=(1000, 1000, 1000))
 add_custom('Landscape', 'Guardrail', 'Road3D::RoadBarrier', {
     'RoadObject': 'Road', 'Sections': map_data['rails'], 'SideOffset': 122, 'PostHeight': 15, 'RailHeight': 7,

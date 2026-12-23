@@ -6,20 +6,22 @@ next_x, next_y = [float(value) for value in map_data['road'].split('\n')[3].spli
 
 car_behaviors = [
     physics('Dynamic', friction=0.25, shapeDimensionA=88, shapeDimensionB=33, shapeDimensionC=14, shapeOffsetZ=3,
-            massCenterOffsetZ=-5, massOverride=1450, linearDamping=0.03, angularDamping=0.3),
+            massCenterOffsetZ=-9, massOverride=1450, linearDamping=0.03, angularDamping=0.3),
     {'name': 'PhysicsCar3D', 'type': 'Physics3D::PhysicsCar3D', 'physics3D': 'Physics3D', 'steerAngleMax': 32,
      'beginningSteerSpeed': 60, 'endSteerSpeed': 90, 'steerReturnSpeed': 220, 'corneringForceMax': 1.5,
      'engineTorqueMax': 620, 'engineSpeedMax': 8000, 'engineInertia': 0.12, 'reverseGearRatio1': -3.8,
      'gearRatio1': 3.6, 'gearRatio2': 2.36, 'gearRatio3': 1.69, 'gearRatio4': 1.31, 'gearRatio5': 1, 'gearRatio6': 0.79,
      'backWheelOffsetX': -10.8, 'frontWheelOffsetX': -10.8, 'wheelOffsetY': 0.8, 'wheelOffsetZ': -7, 'wheelRadius': 6.53,
      'wheelWidth': 4.9, 'brakeTorqueMax': 3600, 'handBrakeTorqueMax': 5200, 'hasBackWheelDrive': True,
-     'hasFrontWheelDrive': True, 'pitchRollAngleMax': 45, 'suspensionTravel': 5, 'suspensionFrequency': 2.2,
+     'hasFrontWheelDrive': True, 'pitchRollAngleMax': 30, 'suspensionTravel': 5, 'suspensionFrequency': 2.2,
      'suspensionDamping': 0.65, 'gearSwitchDuration': 0.15, 'gearShiftUpEngineSpeed': 7300,
      'gearShiftDownEngineSpeed': 3600},
     {'name': 'ArrowKeys', 'type': 'PhysicsCar3DKeyMapper::PhysicsCar3DKeyboardMapper', 'PhysicsCar3D': 'PhysicsCar3D',
      'HandBrake': 'Space', 'Up': 'Up', 'Left': 'Left', 'Down': 'Down', 'Right': 'Right'},
     {'name': 'LetterKeys', 'type': 'PhysicsCar3DKeyMapper::PhysicsCar3DKeyboardMapper', 'PhysicsCar3D': 'PhysicsCar3D',
      'HandBrake': 'Space', 'Up': 'w', 'Left': 'a', 'Down': 's', 'Right': 'd'},
+    {'name': 'TouchControls', 'type': 'SpriteMultitouchJoystick::PhysicsCar3DMultitouchMapper', 'PhysicsCar3D': 'PhysicsCar3D',
+     'ControllerIdentifier': 1, 'SteerJoystickIdentifier': 'Primary', 'SpeedJoystickIdentifier': 'Secondary', 'HandBrakeButton': 'B'},
     {'name': 'AnimatedWheels', 'type': 'CarEffects3D::AnimatedWheels', 'PhysicsCar3D': 'PhysicsCar3D',
      'FrontLeftWheel': 'WheelFL', 'FrontRightWheel': 'WheelFR', 'RearLeftWheel': 'WheelRL', 'RearRightWheel': 'WheelRR'},
     {'name': 'DriftHandling', 'type': 'CarEffects3D::DriftHandling', 'PhysicsCar3D': 'PhysicsCar3D', 'DriftGrip': 0.55,
@@ -102,9 +104,9 @@ def load_extension(name):
     raise FileNotFoundError(name)
 
 
-def shared_data():
+def shared_data(scene_objects):
     result = {}
-    for scene_object in objects:
+    for scene_object in scene_objects:
         for behavior in scene_object['behaviors']:
             result[behavior['name']] = {'name': behavior['name'], 'type': behavior['type']}
     for name, behavior_type in (
@@ -114,7 +116,8 @@ def shared_data():
         ('Scale', 'ScalableCapability::ScalableBehavior'), ('Text', 'TextContainerCapability::TextContainerBehavior'),
     ):
         result[name] = {'name': name, 'type': behavior_type}
-    result['Physics3D'].update(gravityX=0, gravityY=0, gravityZ=-11, worldScale=20)
+    if 'Physics3D' in result:
+        result['Physics3D'].update(gravityX=0, gravityY=0, gravityZ=-11, worldScale=20)
     return [result[name] for name in sorted(result)]
 
 
@@ -126,14 +129,22 @@ project['properties'].update({
     'orientation': 'landscape', 'antialiasingMode': 'MSAA', 'antialisingEnabledOnMobile': False,
     'sizeOnStartupMode': 'adaptWidth', 'playableDevices': ['keyboard', 'mobile']})
 project['resources'] = {'resources': list(resources.values())}
-scene = project['layouts'][0]
-scene.update({
-    'name': 'Race', 'mangledName': 'Race', 'title': '', 'r': 150, 'v': 190, 'b': 230, 'objects': objects,
-    'instances': instances, 'layers': [base_layer] + interface_layers, 'events': events, 'variables': scene_variables,
-    'objectsGroups': object_groups, 'behaviorsSharedData': shared_data(),
-    'objectsFolderStructure': {'folderName': '__ROOT', 'children': [
-        {'folderName': name, 'children': [{'objectName': child} for child in children]} for name, children in folders.items()]}})
-project['firstLayout'] = 'Race'
+
+
+def make_scene(name, color, scene_objects, scene_instances, scene_folders, layers, scene_events, variables=(), groups=()):
+    return {**copy.deepcopy(template['layouts'][0]), 'name': name, 'mangledName': name, 'title': '', **dict(zip('rvb', color)),
+            'objects': scene_objects, 'instances': scene_instances, 'layers': layers, 'events': scene_events,
+            'variables': list(variables), 'objectsGroups': list(groups), 'behaviorsSharedData': shared_data(scene_objects),
+            'objectsFolderStructure': {'folderName': '__ROOT', 'children': [
+                {'folderName': folder, 'children': [{'objectName': child} for child in children]}
+                for folder, children in scene_folders.items()]}}
+
+
+project['layouts'] = [
+    make_scene('Menu', (10, 32, 42), menu_objects, menu_instances, menu_folders, [layer('')], menu_events),
+    make_scene('Race', (150, 190, 230), objects, instances, folders, [base_layer] + interface_layers, events, scene_variables, object_groups),
+]
+project['firstLayout'] = 'Menu'
 project['eventsFunctionsExtensions'] = [load_extension(name) for name in extension_names]
 tests_folder = os.path.join(HERE, 'tests')
 project['tests'] = []
