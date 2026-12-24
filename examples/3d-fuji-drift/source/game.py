@@ -132,7 +132,7 @@ def shared_data(scene_objects):
 template = json.load(open(os.path.join(HERE, 'data', 'project-template.json')))
 project = template
 project['properties'].update({
-    'name': 'Fuji Drift', 'description': 'Drift around a lake at the foot of Mount Fuji.', 'projectUuid': stable_id('project'),
+    'name': 'Fuji Drift', 'description': 'Drift around a lake at the foot of Mount Fuji. Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License): https://github.com/diffusionstudio/fuji-drift', 'projectUuid': stable_id('project'),
     'packageName': 'com.example.fujidrift', 'windowWidth': 1280, 'windowHeight': 720, 'maxFPS': 60, 'minFPS': 20,
     'orientation': 'landscape', 'antialiasingMode': 'MSAA', 'antialisingEnabledOnMobile': False,
     'sizeOnStartupMode': 'adaptWidth', 'playableDevices': ['keyboard', 'mobile']})

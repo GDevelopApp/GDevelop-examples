@@ -388,14 +388,14 @@ def make_menu():
         'TouchIsInside': False, 'MouseIsInside': False, 'Index': 0}])
     text('Menu', 'Keys', 'Drive  Arrows or WASD      Drift  Space      Nitro  Shift      Back on the road  R      Sound  M', 18, NORMAL,
          behaviors=[BOTTOM_LEFT])
-    text('Menu', 'Credits', 'Original game: Fuji Drift by Diffusion Studio (MIT License)', 14, NORMAL, color='214;226;232', behaviors=[BOTTOM_LEFT])
+    text('Menu', 'Credits', 'Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License) - github.com/diffusionstudio/fuji-drift', 14, NORMAL, color='214;226;232', behaviors=[BOTTOM_LEFT])
     show('Map', 640, 360, '', size=(1280, 853), z_order=1)
     show('Stripes', 38, 40, '')
     show('Title', 46, 66, '')
     show('Subtitle', 48, 146, '')
     show('PlayButton', 40, 196, '')
-    show('Keys', 48, 640, '')
-    show('Credits', 48, 674, '')
+    show('Keys', 48, 598, '')
+    show('Credits', 48, 632, '')
     menu_events = [
         event([AT_START], [act('SetGlobalVolume', '', '=', '100'), act('PrioritizeLoadingOfScene', '', '"Race"')]),
         event([cond('SystemInfo::HasTouchScreen', ''), AT_START], [act('Hide', 'Keys')]),
