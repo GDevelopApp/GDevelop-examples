@@ -30,8 +30,8 @@ car_behaviors = [
      'Color': '216;188;150', 'Size': 26, 'Lifespan': 1.1, 'Amount': 1, 'RollingAmount': 0.35, 'MaxCount': 160},
     {'name': 'TireTracks', 'type': 'CarEffects3D::TireTracks', 'PhysicsCar3D': 'PhysicsCar3D', 'TireWidth': 4.8,
      'Color': '38;30;24', 'RollingOpacity': 0.18, 'SegmentCount': 220},
-    {'name': 'Reflections', 'type': 'Reflections3D::RealTimeReflections', 'Strength': 1, 'MaterialNames': '', 'Distance': 4000,
-     'Resolution': '128', 'IsUpdated': True},
+    {'name': 'Reflections', 'type': 'Reflections3D::RealTimeReflections', 'Strength': 1, 'Distance': 4000,
+     'IsUpdated': True},
     {'name': 'EngineSound', 'type': 'CarEffects3D::EngineSound', 'PhysicsCar3D': 'PhysicsCar3D', 'Volume': 70,
      'IdleSpeed': 900, 'MaxSpeed': 8000},
     {'name': 'ThirdPersonCamera', 'type': 'ThirdPersonCamera::ThirdPersonCamera', 'Object3D': 'Object3D',
@@ -136,6 +136,8 @@ project['properties'].update({
     'packageName': 'com.example.fujidrift', 'windowWidth': 1280, 'windowHeight': 720, 'maxFPS': 60, 'minFPS': 20,
     'orientation': 'landscape', 'antialiasingMode': 'MSAA', 'antialisingEnabledOnMobile': False,
     'sizeOnStartupMode': 'adaptWidth', 'playableDevices': ['keyboard', 'mobile']})
+# Shaders are compiled behind the loading screen.
+project['properties']['loadingScreen']['warmUpScenes'] = True
 project['resources'] = {'resources': list(resources.values())}
 
 
