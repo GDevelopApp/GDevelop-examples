@@ -85,6 +85,8 @@ jobs:
             # The packages required by newIDE/app/src/JsExtensionsLoader.
             - GDevelop/newIDE/app/node_modules/lodash
             - GDevelop/newIDE/app/node_modules/node-require-function
+            - GDevelop/GDevelop.js/package.json
+            - GDevelop/GDevelop.js/scripts/check-event-script-round-trip.js
   tests:
     docker:
       - image: cimg/node:20.13.1
@@ -93,6 +95,10 @@ jobs:
       - attach_workspace:
           at: .
       - run: npm run check-types
+      - run:
+          name: Check that nothing is lost when events are saved as EventScript
+          command: |
+            node GDevelop/GDevelop.js/scripts/check-event-script-round-trip.js examples --libgd GDevelop/newIDE/app/public/libGD.js
       - run: npm test
       - run: npm run check-format
   build:
