@@ -1,4 +1,4 @@
-// The menu starts the two tracks, and the pause dialog goes back to it.
+// The menu starts the tracks, and the pause dialog goes back to it.
 harness.setTimeoutMs(200000);
 const press = async (key) => {
   harness.setKeyPressed(key, true);
@@ -42,4 +42,15 @@ await press('Return');
 harness.assert(
   await harness.stepUntil(() => harness.getSceneName() === 'North Shore', { maxFrames: 900 }),
   'North Shore starts'
+);
+await harness.goToScene('Menu');
+await harness.stepFrames(20);
+await press('Return');
+while (harness.getRuntimeObject('TrackTitle').getString() !== 'Neon Bay') await press('Down');
+await harness.stepFrames(40);
+await harness.takeScreenshot('Neon Bay in the menu');
+await press('Return');
+harness.assert(
+  await harness.stepUntil(() => harness.getSceneName() === 'Neon Bay', { maxFrames: 900 }),
+  'Neon Bay starts'
 );

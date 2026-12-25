@@ -15,7 +15,7 @@ def pass_terrain(**options):
 
 data = pass_data['main']
 add_custom('Landscape', 'Terrain', 'Terrain3D::Terrain3D',
-           pass_terrain(Resolution=str(data['resolution']), SculptData=data['data'], CastShadow=True), [physics(friction=0.8)])
+           pass_terrain(Resolution=str(data['resolution']), SculptData=data['data'], CastShadow=False), [physics(friction=0.8)])
 place('Terrain', 0, 0, data['z'], size=(SIZE, SIZE, data['depth']))
 data = pass_data['outer']
 add_custom('Landscape', 'FarTerrain', 'Terrain3D::Terrain3D', pass_terrain(

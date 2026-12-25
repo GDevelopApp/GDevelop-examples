@@ -134,7 +134,7 @@ def text(folder, name, string, size, font=BOLD, color='255;255;255', behaviors=(
                     'lineHeight': 0, 'color': color}})
 
 
-extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'Reflections3D', 'Clouds3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
+extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'Reflections3D', 'Clouds3D', 'Rain3D', 'WetGround3D', 'CameraDrops3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
                    'MultitouchDrivingControls', 'ThirdPersonCamera', 'ButtonStates', 'ParticleEmitter3D']
 exec(compile(open(os.path.join(HERE, 'interface.py')).read(), 'interface.py', 'exec'))
 
@@ -210,7 +210,7 @@ show('NitroButton', 1186, 430, 'TouchControls', size=(100, 100))
 add_store_object('Dialogs', 'PauseDialog', 'Racing Pause Dialog', {
     'OtherButtons': 'Settings', 'MainMenuScene': MENU.name}, [MIDDLE])
 # Each track has its own dialog, as the leaderboard is chosen in the properties of the object.
-for track in (NORTH_SHORE, MOMIJI_PASS):
+for track in TRACK_PLACES:
     go_to(track)
     add_store_object('Dialogs', 'BestTimeDialog', 'Racing Leaderboard Dialog', {
         'LeaderboardId': '', 'Format': 'MM:SS.ms', 'ScoreLabelText': 'Best lap: '}, [MIDDLE], variant_name='Racing Best Lap Dialog', removed=('BestScoreLabel',),
@@ -252,7 +252,7 @@ settings_events = [
 # ---------------------------------------------------------------- race
 
 
-def race_variables(name, key):
+def race_variables(name, key, *more, distant_shadows=14000):
     """Variables of the scene of a track. The gears, the friction or the camera are settings of the behaviors of the car."""
     numbers = {'type': 'array', 'children': []}
     lap = [{'name': part, **copy.deepcopy(numbers)} for part in ('X', 'Y', 'Z', 'Angle', 'RotationX', 'RotationY')]
@@ -264,6 +264,7 @@ def race_variables(name, key):
         variable('FieldOfView', 64), variable('MustGoBackToRoad', False), variable('RoadSide', 0), variable('IsFast', False),
         {'name': 'RecordedLap', 'type': 'structure', 'children': lap}, {'name': 'GhostLap', 'type': 'structure', 'children': copy.deepcopy(lap)},
         variable('GhostJson', ''), variable('GhostFrame', 0),
+        variable('DistantShadows', distant_shadows), *more,
     ]
 
 
@@ -293,7 +294,7 @@ def fast_graphics(is_fast):
     on = 'no' if is_fast else 'yes'
     return [
         *[act('EnableLayerEffect', '', '""', '"%s"' % name, on) for name in ('Glow', 'Sun rays', 'Mood', 'Contact shadows')],
-        act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0' if is_fast else '14000'),
+        act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0' if is_fast else 'DistantShadows'),
         act('SetLayerEffectStringParameter', '', '""', '"Sun"', '"shadowQuality"', '"medium"' if is_fast else '"high"'),
         act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', on, ''),
         act('Hide' if is_fast else 'Montre', 'GrassObjects', *([] if is_fast else [''])),
@@ -519,9 +520,21 @@ north_shore_events = track_events('music-north-shore.m4a', [
             layer_effect('Sun rays', 'intensity', '0.22 + 0.2 * ForestShade'),
         ]),
     ]),
+    group('Water and dirt on the camera', [
+        comment('Some water when driving fast in the wet forest, and dirt when driving fast off the road.'),
+        event([], [
+            act('CameraDrops3D::CameraDrops::SetWaterAmount', 'CameraDrops', 'Wetness * clamp((Speed - 50) / 60, 0, 1) * 7', ''),
+            act('CameraDrops3D::CameraDrops::SetDirtAmount', 'CameraDrops', '0', ''),
+            act('CameraDrops3D::CameraDrops::SetWind', 'CameraDrops', 'clamp(Speed / 130, 0, 1)', ''),
+        ]),
+        event([is_number('RoadSide', '>', '135'), is_number('Speed', '>', '30')], [
+            act('CameraDrops3D::CameraDrops::SetDirtAmount', 'CameraDrops', 'Speed / 12', '')]),
+    ]),
 ])
 momiji_pass_events = track_events('music-momiji-pass.m4a', [
     group('Mist near the clouds', [
+        event([is_flag('IsFast'), ONCE], [act('Clouds3D::SeaOfClouds::SetDetailed', 'Clouds', 'no', '')]),
+        event([is_flag('IsFast', False), ONCE], [act('Clouds3D::SeaOfClouds::SetDetailed', 'Clouds', 'yes', '')]),
         comment('ForestShade slowly goes from 0 (on the ridge) to 1 (near the clouds).'),
         event([], [
             set_number('ForestShade', '=', 'lerp(ForestShade, clamp(1 - Car.Object3D::Z() / 1000, 0, 1), 1 - exp(-1.2 * TimeDelta()))'),
@@ -537,17 +550,67 @@ momiji_pass_events = track_events('music-momiji-pass.m4a', [
         ]),
     ]),
 ])
+TUNNEL_START, TUNNEL_END = neon_data['marks']['tunnel'], neon_data['marks']['port']
+KOI_START, KOI_LENGTH = neon_data['marks']['street'], neon_data['marks']['tunnel'] - neon_data['marks']['street']
+is_in_tunnel = [is_true('RoadDistance', '>', str(round(TUNNEL_START))), is_true('RoadDistance', '<', str(round(TUNNEL_END)))]
+neon_bay_events = track_events('music-neon-bay.m4a', [
+    group('Rain, except in the tunnel', [
+        event([AT_START], [act('PlaySoundCanal', '', resource('rain.m4a', 'audio'), '2', 'yes', '50', '1')]),
+        comment('RainAmount slowly goes from 1 (outside) to 0 (in the tunnel).'),
+        event([], [set_number('RainAmount', '=', 'min(1, RainAmount + 2 * TimeDelta())')]),
+        event(is_in_tunnel, [set_number('RainAmount', '=', 'max(0, RainAmount - 6 * TimeDelta())')]),
+        event([], [
+            act('Rain3D::Rain::SetAmount', 'Rain', 'RainAmount', ''),
+            act('WetGround3D::WetGround::SetRainAmount', 'Road', 'WetGround', 'RainAmount', ''),
+            act('WetGround3D::WetGround::SetWetness', 'Road', 'WetGround', '0.75 + 0.25 * RainAmount', ''),
+            act('CameraDrops3D::CameraDrops::SetWaterAmount', 'CameraDrops', 'RainAmount * (8 + Speed * 0.08)', ''),
+            act('CameraDrops3D::CameraDrops::SetWind', 'CameraDrops', 'clamp(Speed / 130, 0, 1)', ''),
+            act('ModVolumeSoundCanal', '', '2', '=', '(0.1 + 0.9 * RainAmount) * 0.5 * SettingsDialog.NumberValue("Sounds")'),
+        ]),
+        comment('Fewer drops and reflected lights for phones.'),
+        event([is_flag('IsFast'), ONCE], [
+            act('Rain3D::Rain::SetDropCount', 'Rain', '2200', ''),
+            *[act('WetGround3D::WetGround::SetLightCount', name, 'WetGround', '6', '') for name in ('Road', 'Terrain')]]),
+        event([is_flag('IsFast', False), ONCE], [
+            act('Rain3D::Rain::SetDropCount', 'Rain', '5200', ''),
+            *[act('WetGround3D::WetGround::SetLightCount', name, 'WetGround', '12', '') for name in ('Road', 'Terrain')]]),
+    ]),
+    group('Lights of the car', [
+        event([], [
+            act('SetXY', 'CarLights', '=', 'Car.X()', '=', 'Car.Y()'),
+            act('Scene3D::Base3DBehavior::SetZ', 'CarLights', 'Object3D', '=', 'Car.Object3D::Z() + 3'),
+            act('SetAngle', 'CarLights', '=', 'Car.Angle()'),
+            act('Scene3D::Base3DBehavior::SetRotationX', 'CarLights', 'Object3D', '=', 'Car.Object3D::RotationX()'),
+            act('Scene3D::Base3DBehavior::SetRotationY', 'CarLights', 'Object3D', '=', 'Car.Object3D::RotationY()'),
+        ]),
+    ]),
+    group('Life in the city', [
+        comment('The Ferris wheel turns. The second one is seen in the water, upside down.'),
+        event([], [act('Scene3D::Base3DBehavior::SetRotationY', 'FerrisWheel', 'Object3D', '=', 'TimeFromStart() * 5')]),
+        event([cond('Scene3D::Base3DBehavior::Z', 'FerrisWheel', 'Object3D', '<', '0')], [
+            act('Scene3D::Base3DBehavior::SetRotationY', 'FerrisWheel', 'Object3D', '=', '-TimeFromStart() * 5')]),
+        comment('The hologram of a carp swims over the street, and comes back.'),
+        event([AT_START], [act('Create', '', 'HologramKoi', '0', '0', '""')]),
+        event([], [
+            set_number('KoiDistance', '=', '%d + mod(TimeFromStart() * 110, %d)' % (KOI_START, KOI_LENGTH)),
+            act('SetXY', 'HologramKoi', '=', 'Road.PointX(KoiDistance)', '=', 'Road.PointY(KoiDistance)'),
+            act('Scene3D::Base3DBehavior::SetZ', 'HologramKoi', 'Object3D', '=', '400 + 35 * sin(TimeFromStart() * 0.5)'),
+            act('SetAngle', 'HologramKoi', '=', 'Road.PointAngle(KoiDistance)'),
+        ]),
+    ]),
+])
 
 
 # ---------------------------------------------------------------- the menu: it only needs pictures, so the game shows something very quickly
 go_to(MENU)
 TRACKS = (('North Shore', 'NorthShore', 'north-shore', '3.56 km around the lake, at the foot of Mount Fuji'),
-          ('Momiji Pass', 'MomijiPass', 'momiji-pass', '3.67 km in the maples, above a sea of clouds'))
+          ('Momiji Pass', 'MomijiPass', 'momiji-pass', '3.67 km in the maples, above a sea of clouds'),
+          ('Neon Bay', 'NeonBay', 'neon-bay', '3.64 km of neon lights, bridges and rain'))
 sprite('Background', 'Picture', [(name, 'menu-%s.webp' % file) for name, _, file, _ in TRACKS], centered=True)
 sprite('Background', 'NextPicture', [(name, 'menu-%s.webp' % file) for name, _, file, _ in TRACKS], centered=True)
 LEFT_MIDDLE = anchor(left=1, top=4)
 add_store_object('Menus', 'MainMenu', 'Racing Side Title Menu', {
-    'TitleText': 'Fuji Drift', 'SubtitleText': 'Two roads in Japan', 'PlayText': 'Race', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': 'Settings',
+    'TitleText': 'Fuji Drift', 'SubtitleText': 'Three roads in Japan', 'PlayText': 'Race', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': 'Settings',
     'CreditsText': 'Credits', 'QuitText': '', 'FooterText': 'Press Enter or A'}, [LEFT_MIDDLE])
 add_store_object('Menus', 'TrackMenu', 'Racing Side Title Menu', {
     'TitleText': 'Choose', 'SubtitleText': 'a road', 'PlayText': '', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': '', 'CreditsText': '', 'QuitText': '',

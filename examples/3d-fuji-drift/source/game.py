@@ -42,7 +42,7 @@ car_behaviors = [
 ]
 add_model('Car', PLAYER, 'car.glb', scale=20, behaviors=car_behaviors, material='KeepOriginal')
 add_model('Car', 'GhostCar', 'car-ghost.glb', scale=20, material='KeepOriginal', shadow=False)
-for track, track_road in ((NORTH_SHORE, map_data['road']), (MOMIJI_PASS, pass_data['road'])):
+for track, track_road in ((NORTH_SHORE, map_data['road']), (MOMIJI_PASS, pass_data['road']), (NEON_BAY, neon_data['road'])):
     go_to(track)
     start_x, start_y, start_z = [float(value) for value in track_road.split('\n')[2].split(';')[:3]]
     next_x, next_y = [float(value) for value in track_road.split('\n')[3].split(';')[:2]]
@@ -108,6 +108,26 @@ pass_layer = layer('', [
     effect('AdaptiveResolution', 'Smooth on slow devices', {'targetFramerate': 60, 'minimumResolution': 60, 'maximumResolution': 100}),
 ], camera3DFarPlaneDistance=130000, camera3DNearPlaneDistance=6, camera3DFieldOfView=64)
 
+night = {face + 'FaceResourceName': resource('night-%s.webp' % face) for face in ('front', 'back', 'left', 'right', 'top', 'bottom')}
+night_layer = layer('', [
+    effect('Skybox', 'Sky', {'environmentIntensity': 1.6, 'backgroundIntensity': 1}, {**night, 'top': 'Z+'}),
+    effect('HemisphereLight', 'Sky light', {'intensity': 0.9, 'elevation': 90, 'rotation': 0},
+           {'skyColor': '128;142;186', 'groundColor': '176;128;138', 'top': 'Z+'}),
+    # Only the car and what is near it have shadows: nearly free.
+    effect('DirectionalLight', 'Sun', {'intensity': 0.55, 'elevation': 62, 'rotation': 250, 'frustumSize': 1000,
+                                       'distanceFromCamera': 1500, 'minimumShadowBias': 0, 'shadowDistance': 420,
+                                       'distantShadowDistance': 0, 'shadowNormalBias': 1},
+           {'color': '150;170;255', 'top': 'Z+', 'shadowQuality': 'medium', 'shadowRenderingMode': 'fittedToCameraView'},
+           {'isCastingShadow': True}),
+    effect('ExponentialFog', 'Haze', {'density': 0.00004}, {'color': '44;38;72'}),
+    effect('N8AO', 'Contact shadows', {'radius': 40, 'intensity': 2, 'distanceFalloff': 4, 'brightAreasPreservation': 0.9}, {'color': '0;0;0', 'quality': 'Performance'}),
+    effect('Bloom', 'Glow', {'strength': 0.2, 'radius': 0.65, 'threshold': 0.85}),
+    effect('ToneMapping', 'Tone mapping', {'exposure': 1.1}, {'mode': 'ACESFilmic'}),
+    effect('ColorGrading', 'Mood', {'contrast': 0.08, 'sharpness': 0.3, 'vignette': 0.3, 'grain': 0.14},
+           {'shadowsColor': '118;122;146', 'highlightsColor': '133;127;130'}),
+    effect('AdaptiveResolution', 'Smooth on slow devices', {'targetFramerate': 60, 'minimumResolution': 60, 'maximumResolution': 100}),
+], camera3DFarPlaneDistance=70000, camera3DNearPlaneDistance=6, camera3DFieldOfView=64)
+
 exec(compile(open(os.path.join(HERE, 'events.py')).read(), 'events.py', 'exec'))
 
 # ---------------------------------------------------------------- project
@@ -160,7 +180,7 @@ def shared_data(scene_objects):
 template = json.load(open(os.path.join(HERE, 'data', 'project-template.json')))
 project = template
 project['properties'].update({
-    'name': 'Fuji Drift', 'description': 'Two roads in Japan to drift on: around a lake at the foot of Mount Fuji, and a mountain pass in autumn, above a sea of clouds. Race against the ghost of your best lap. Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License): https://github.com/diffusionstudio/fuji-drift', 'projectUuid': stable_id('project'),
+    'name': 'Fuji Drift', 'description': 'Three roads in Japan to drift on: around a lake at the foot of Mount Fuji, on a mountain pass in autumn, and in a neon city by the sea, in the rain. Race against the ghost of your best lap. Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License): https://github.com/diffusionstudio/fuji-drift', 'projectUuid': stable_id('project'),
     'packageName': 'com.example.fujidrift', 'windowWidth': 1280, 'windowHeight': 720, 'maxFPS': 60, 'minFPS': 20,
     'orientation': 'landscape', 'antialiasingMode': 'MSAA', 'antialisingEnabledOnMobile': False,
     'sizeOnStartupMode': 'adaptWidth', 'playableDevices': ['keyboard', 'mobile']})
@@ -177,7 +197,7 @@ def folder_structure(content):
 def make_scene(content, color, layers, scene_events, variables=()):
     return {**copy.deepcopy(template['layouts'][0]), 'name': content.name, 'mangledName': content.name.replace(' ', '_32_'), 'title': '',
             **dict(zip('rvb', color)), 'objects': content.objects, 'instances': content.instances, 'layers': layers, 'events': scene_events,
-            'variables': list(variables), 'objectsGroups': [{'name': 'GrassObjects', 'objects': [{'name': o['name']} for o in content.objects if o['type'] == 'Terrain3D::TerrainGrass']}] if content is not MENU else [],
+            'variables': list(variables), 'objectsGroups': [{'name': 'GrassObjects', 'objects': [{'name': o['name']} for o in content.objects if o['type'] == 'Terrain3D::TerrainGrass' or o['name'] in ('Foxtails', 'Shrubs') and content is MOMIJI_PASS]}] if content is not MENU else [],
             'behaviorsSharedData': shared_data(content.objects + SHARED.objects),
             'objectsFolderStructure': folder_structure(content)}
 
@@ -186,6 +206,7 @@ project['layouts'] = [
     make_scene(MENU, (10, 32, 42), menu_layers, menu_events, menu_variables),
     make_scene(NORTH_SHORE, (150, 190, 230), [base_layer] + interface_layers, north_shore_events, race_variables('North Shore', 'NorthShore')),
     make_scene(MOMIJI_PASS, (222, 186, 184), [pass_layer] + interface_layers, momiji_pass_events, race_variables('Momiji Pass', 'MomijiPass')),
+    make_scene(NEON_BAY, (20, 16, 40), [night_layer] + interface_layers, neon_bay_events, race_variables('Neon Bay', 'NeonBay', variable('RainAmount', 1), variable('KoiDistance', 0), distant_shadows=0)),
 ]
 project['firstLayout'] = MENU.name
 project['objects'], project['objectsFolderStructure'] = SHARED.objects, folder_structure(SHARED)

@@ -142,3 +142,8 @@ place_on_map('Wires', *map_data['poles'][0][:3])
 add_model('Roadside', 'ChevronSign', 'chevron-sign.glb')
 for x, y, z, yaw in map_data['chevrons']:
     place_on_map('ChevronSign', x, y - 0.6, z, yaw)
+
+# ---------------------------------------------------------------- water and dirt on the camera
+add_custom('Weather', 'CameraDrops', 'CameraDrops3D::CameraDrops', {
+    'WaterAmount': 0, 'DropSize': 2.2, 'DropLifespan': 2.6, 'Refraction': 0.6, 'DirtAmount': 0, 'DirtSize': 2.2, 'DirtLifespan': 5, 'DirtColor': '82;60;40', 'Wind': 0})
+place('CameraDrops', 0, 0, 0, size=(100, 100, 100))

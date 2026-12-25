@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds 3d-fuji-drift.json from the maps (data/map.json and data/pass.json), the models and the extensions.
+"""Builds 3d-fuji-drift.json from the maps (data/map.json, data/pass.json and data/neon.json), the models and the extensions.
 
 The project can be edited in GDevelop: this script is only needed to import the maps again.
 usage: python3 source/build.py [path of the GDevelop-extensions repository]
@@ -20,6 +20,7 @@ SCALE = 17.265
 SLUG = '3d-fuji-drift'
 map_data = json.load(open(os.path.join(HERE, 'data', 'map.json')))
 pass_data = json.load(open(os.path.join(HERE, 'data', 'pass.json')))
+neon_data = json.load(open(os.path.join(HERE, 'data', 'neon.json')))
 
 resources = {}
 
@@ -70,7 +71,8 @@ class Place:
         self.name, self.objects, self.instances, self.folders = name, [], [], {}
 
 
-SHARED, MENU, NORTH_SHORE, MOMIJI_PASS = Place(''), Place('Menu'), Place('North Shore'), Place('Momiji Pass')
+SHARED, MENU, NORTH_SHORE, MOMIJI_PASS, NEON_BAY = Place(''), Place('Menu'), Place('North Shore'), Place('Momiji Pass'), Place('Neon Bay')
+TRACK_PLACES = (NORTH_SHORE, MOMIJI_PASS, NEON_BAY)
 current = SHARED
 
 
@@ -135,5 +137,5 @@ def place_on_map(name, x, y, z, yaw=0, **options):
     return place(name, x * SCALE, z * SCALE, y * SCALE, -math.degrees(yaw), **options)
 
 
-for script in ('world_north_shore.py', 'world_momiji_pass.py', 'game.py'):
+for script in ('world_north_shore.py', 'world_momiji_pass.py', 'world_neon_bay.py', 'game.py'):
     exec(compile(open(os.path.join(HERE, script)).read(), script, 'exec'))
