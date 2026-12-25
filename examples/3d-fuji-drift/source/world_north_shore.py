@@ -1,4 +1,6 @@
-# The landscape: terrain, road, water, forests and buildings. Run by build.py.
+# The landscape of North Shore: terrain, road, water, forests and buildings. Run by build.py.
+
+go_to(NORTH_SHORE)
 
 WHITE = '255;255;255'
 

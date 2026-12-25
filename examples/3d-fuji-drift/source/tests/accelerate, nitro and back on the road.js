@@ -1,6 +1,6 @@
 // The car accelerates, goes faster with the nitro, slows down off the road, and comes back on the road.
 harness.setTimeoutMs(100000);
-await harness.goToScene('Race');
+await harness.goToScene('North Shore');
 const speed = () => harness.getSceneVariable('Speed').value;
 await harness.stepFrames(60);
 harness.assert(speed() < 5, 'The car waits at the start');
@@ -9,9 +9,10 @@ await harness.stepFrames(200);
 const speedBefore = speed();
 harness.assert(speedBefore > 70, `More than 70 km/h in 3 seconds (${Math.round(speedBefore)})`);
 harness.setKeyPressed('LShift', true);
-await harness.stepFrames(60);
+// Before the first bend: without the nitro, the car only gains 13 km/h.
+await harness.stepFrames(40);
 harness.assert(speed() > speedBefore + 15, `Faster with the nitro (${Math.round(speed())})`);
-harness.assert(harness.getSceneVariable('Nitro').value < 1.5, 'The nitro is used');
+harness.assert(harness.getSceneVariable('Nitro').value < 1.6, 'The nitro is used');
 await harness.takeScreenshot('nitro');
 harness.setKeyPressed('LShift', false);
 harness.setKeyPressed('Up', false);

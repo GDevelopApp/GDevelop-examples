@@ -70,16 +70,10 @@ draw.polygon(scaled(32, 8, 48, 52, 32, 43), fill=YELLOW)
 draw.polygon(scaled(32, 8, 16, 52, 32, 43), fill=WHITE)
 save(image, 'compass.png')
 
-for name, crossed in (('sound-on.png', False), ('sound-off.png', True)):
-    image, draw = canvas(64, 64)
-    draw.polygon(scaled(12, 25, 21, 25, 33, 14, 33, 50, 21, 39, 12, 39), fill=WHITE)
-    if crossed:
-        draw.line(scaled(40, 26, 52, 38), fill=WHITE, width=4 * SMOOTH)
-        draw.line(scaled(52, 26, 40, 38), fill=WHITE, width=4 * SMOOTH)
-    else:
-        draw.arc(scaled(28, 22, 46, 42), -55, 55, fill=WHITE, width=4 * SMOOTH)
-        draw.arc(scaled(26, 14, 56, 50), -50, 50, fill=WHITE, width=4 * SMOOTH)
-    save(image, name)
+image, draw = canvas(64, 64)
+for left in (17, 36):
+    draw.rounded_rectangle(scaled(left, 14, left + 11, 50), 3 * SMOOTH, fill=WHITE)
+save(image, 'pause.png')
 
 image, draw = canvas(64, 64)
 draw.arc(scaled(14, 14, 50, 50), -30, 270, fill=WHITE, width=5 * SMOOTH)
@@ -130,37 +124,3 @@ save(image, 'joystick-border.png', shadow=False)
 image, draw = canvas(64, 64)
 draw.ellipse(scaled(3, 3, 61, 61), fill=(255, 255, 255, 215))
 save(image, 'joystick-thumb.png', shadow=False)
-
-image, draw = canvas(240, 76)
-draw.polygon(scaled(22, 6, 234, 6, 218, 70, 6, 70), fill=YELLOW)
-draw.text(scaled(120, 38), 'PLAY', font=font(40), fill=DARK, anchor='mm')
-save(image, 'button-play.png')
-
-# The map of the menu: the aerial view of the original game, with the route seen from the same camera.
-if len(sys.argv) > 1:
-    aerial = Image.open(sys.argv[1]).convert('RGB').resize((1920, 1280), Image.LANCZOS)
-    position, target = np.array([709, 1779, 1405.0]), np.array([709, 52, 520.0])
-    forward = (target - position) / np.linalg.norm(target - position)
-    right = np.cross(forward, [0, 1, 0])
-    right /= np.linalg.norm(right)
-    up = np.cross(right, forward)
-    focal = 640 / math.tan(math.radians(14))
-    road = json.load(open(os.path.join(HERE, 'data', 'map.json')))['road']
-    route = []
-    for line in road.split('\n'):
-        x, y, z = [float(value) / 17.265 for value in line.split(';')[:3]]
-        offset = np.array([x, z, y]) - position
-        depth = offset @ forward
-        route.append((960 + focal * (offset @ right) / depth, 640 - focal * (offset @ up) / depth))
-    route.append(route[0])
-    layer = Image.new('RGBA', aerial.size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    draw.line(route, fill=(8, 28, 40, 190), width=13, joint='curve')
-    draw.line(route, fill=WHITE, width=7, joint='curve')
-    x, y = route[0]
-    draw.ellipse((x - 15, y - 15, x + 15, y + 15), fill=YELLOW, outline=DARK, width=4)
-    aerial.paste(layer, (0, 0), layer)
-    shade = Image.new('L', aerial.size, 0)
-    ImageDraw.Draw(shade).rectangle((0, 0, 760, 420), fill=200)
-    aerial.paste((6, 27, 36), (0, 0), shade.filter(ImageFilter.GaussianBlur(190)))
-    aerial.save(os.path.join(ASSETS, 'menu-map.webp'), quality=80, method=6)

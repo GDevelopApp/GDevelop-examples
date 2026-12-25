@@ -1,6 +1,6 @@
 // An automatic driver does a whole lap: it finds holes in the road, impossible bends or obstacles on the way.
 harness.setTimeoutMs(300000);
-await harness.goToScene('Race');
+await harness.goToScene('North Shore');
 await harness.stepFrames(30);
 const car = harness.getRuntimeObject('Car');
 const road = harness.getRuntimeObject('Road');

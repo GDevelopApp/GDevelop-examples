@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds 3d-fuji-drift.json from the exported map (data/map.json), the models and the extensions.
+"""Builds 3d-fuji-drift.json from the maps (data/map.json and data/pass.json), the models and the extensions.
 
-The project can be edited in GDevelop: this script is only needed to import again the map of the original game.
+The project can be edited in GDevelop: this script is only needed to import the maps again.
 usage: python3 source/build.py [path of the GDevelop-extensions repository]
 """
 import copy
@@ -19,6 +19,7 @@ EXTENSIONS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '..', '..'
 SCALE = 17.265
 SLUG = '3d-fuji-drift'
 map_data = json.load(open(os.path.join(HERE, 'data', 'map.json')))
+pass_data = json.load(open(os.path.join(HERE, 'data', 'pass.json')))
 
 resources = {}
 
@@ -59,14 +60,30 @@ def model_bounds(name):
 
 # ---------------------------------------------------------------- objects
 
-objects, instances, folders, object_sizes = [], [], {}, {}
+object_sizes = {}
+
+
+class Place:
+    """Where objects and instances are added: a scene, or what is shared by all the scenes."""
+
+    def __init__(self, name):
+        self.name, self.objects, self.instances, self.folders = name, [], [], {}
+
+
+SHARED, MENU, NORTH_SHORE, MOMIJI_PASS = Place(''), Place('Menu'), Place('North Shore'), Place('Momiji Pass')
+current = SHARED
+
+
+def go_to(place_to_fill):
+    global current
+    current = place_to_fill
 
 
 def add_object(folder, data):
     data = {'assetStoreId': '', 'variables': [], 'effects': [], 'behaviors': [], **data,
-            'persistentUuid': stable_id('object', data['name'])}
-    objects.append(data)
-    folders.setdefault(folder, []).append(data['name'])
+            'persistentUuid': stable_id('object', *([current.name] if current.name else []), data['name'])}
+    current.objects.append(data)
+    current.folders.setdefault(folder, []).append(data['name'])
     return data
 
 
@@ -100,10 +117,11 @@ def add_custom(folder, name, object_type, content, behaviors=()):
 
 def place(name, x, y, z=0, angle=0, size=None, layer='', z_order=1, locked=True, opacity=255):
     width, height, depth = size or (0, 0, 0)
+    instances = current.instances
     instances.append({
         'angle': round(angle, 2), 'customSize': bool(size), 'width': width, 'height': height, 'depth': depth,
         'keepRatio': True, 'layer': layer, 'locked': locked, 'sealed': False, 'name': name,
-        'persistentUuid': stable_id('instance', len(instances), name), 'x': round(x, 2), 'y': round(y, 2),
+        'persistentUuid': stable_id('instance', current.name, len(instances), name), 'x': round(x, 2), 'y': round(y, 2),
         'z': round(z, 2), 'zOrder': z_order, 'rotationX': 0, 'rotationY': 0, 'opacity': opacity,
         'numberProperties': [], 'stringProperties': [], 'initialVariables': []})
     if not size:
@@ -117,5 +135,5 @@ def place_on_map(name, x, y, z, yaw=0, **options):
     return place(name, x * SCALE, z * SCALE, y * SCALE, -math.degrees(yaw), **options)
 
 
-exec(compile(open(os.path.join(HERE, 'world.py')).read(), 'world.py', 'exec'))
-exec(compile(open(os.path.join(HERE, 'game.py')).read(), 'game.py', 'exec'))
+for script in ('world_north_shore.py', 'world_momiji_pass.py', 'game.py'):
+    exec(compile(open(os.path.join(HERE, script)).read(), script, 'exec'))

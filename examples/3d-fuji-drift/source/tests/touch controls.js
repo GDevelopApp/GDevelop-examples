@@ -1,7 +1,7 @@
 // The pedal, the joystick and the nitro button drive the car on a phone.
 harness.setTimeoutMs(100000);
 gdjs.evtTools.systemInfo.hasTouchScreen = () => true;
-await harness.goToScene('Race');
+await harness.goToScene('North Shore');
 await harness.stepFrames(30);
 const center = (name) => {
   const object = harness.getRuntimeObject(name);

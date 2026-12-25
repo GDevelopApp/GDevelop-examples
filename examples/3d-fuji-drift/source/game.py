@@ -1,8 +1,7 @@
 # The car, the camera, the interface and the events. Run by build.py.
 
 PLAYER = 'Car'
-start_x, start_y, start_z = [float(value) for value in map_data['road'].split('\n')[2].split(';')[:3]]
-next_x, next_y = [float(value) for value in map_data['road'].split('\n')[3].split(';')[:2]]
+go_to(SHARED)
 
 car_behaviors = [
     physics('Dynamic', friction=0.25, shapeDimensionA=88, shapeDimensionB=33, shapeDimensionC=14, shapeOffsetZ=3,
@@ -42,7 +41,14 @@ car_behaviors = [
      'IsElevatingWithObject': False, 'RotationMode': 'Z', 'TargetedRotationAngle': 0, 'TargetedElevationAngle': 0},
 ]
 add_model('Car', PLAYER, 'car.glb', scale=20, behaviors=car_behaviors, material='KeepOriginal')
-place(PLAYER, start_x, start_y, start_z + 3, math.degrees(math.atan2(next_y - start_y, next_x - start_x)))
+add_model('Car', 'GhostCar', 'car-ghost.glb', scale=20, material='KeepOriginal', shadow=False)
+for track, track_road in ((NORTH_SHORE, map_data['road']), (MOMIJI_PASS, pass_data['road'])):
+    go_to(track)
+    start_x, start_y, start_z = [float(value) for value in track_road.split('\n')[2].split(';')[:3]]
+    next_x, next_y = [float(value) for value in track_road.split('\n')[3].split(';')[:2]]
+    place('GhostCar', start_x, start_y, start_z - 200)
+    place(PLAYER, start_x, start_y, start_z + 3, math.degrees(math.atan2(next_y - start_y, next_x - start_x)))
+go_to(SHARED)
 
 
 def effect(effect_type, name, numbers=None, texts=None, booleans=None):
@@ -79,6 +85,28 @@ base_layer = layer('', [
            {'shadowsColor': '118;128;140', 'highlightsColor': '134;129;120'}),
     effect('AdaptiveResolution', 'Smooth on slow devices', {'targetFramerate': 60, 'minimumResolution': 60, 'maximumResolution': 100}),
 ], camera3DFarPlaneDistance=90000, camera3DNearPlaneDistance=6, camera3DFieldOfView=64)
+
+sunset = {face + 'FaceResourceName': resource('sunset-%s.webp' % face) for face in ('front', 'back', 'left', 'right', 'top', 'bottom')}
+SUNSET_ANGLE = 210
+pass_layer = layer('', [
+    effect('Skybox', 'Sky', {'environmentIntensity': 1.05, 'backgroundIntensity': 1.1}, {**sunset, 'top': 'Z+'}),
+    effect('HemisphereLight', 'Sky light', {'intensity': 1, 'elevation': 90, 'rotation': 0},
+           {'skyColor': '206;204;240', 'groundColor': '224;164;128', 'top': 'Z+'}),
+    effect('DirectionalLight', 'Sun', {'intensity': 1.75, 'elevation': 15, 'rotation': SUNSET_ANGLE, 'frustumSize': 4000,
+                                       'distanceFromCamera': 4000, 'minimumShadowBias': 0, 'shadowDistance': 2200,
+                                       'distantShadowDistance': 14000, 'shadowNormalBias': 1},
+           {'color': '255;186;120', 'top': 'Z+', 'shadowQuality': 'high', 'shadowRenderingMode': 'fittedToCameraView'},
+           {'isCastingShadow': True}),
+    effect('ExponentialFog', 'Haze', {'density': 0.000021}, {'color': '232;192;178'}),
+    effect('N8AO', 'Contact shadows', {'radius': 45, 'intensity': 2.2, 'distanceFalloff': 4, 'brightAreasPreservation': 0.8}, {'color': '0;0;0', 'quality': 'Performance'}),
+    effect('LightShafts', 'Sun rays', {'intensity': 0.3, 'distance': 1800, 'hazeDensity': 1.4}, {'color': '255;196;140'}),
+    effect('Bloom', 'Glow', {'strength': 0.18, 'radius': 0.6, 'threshold': 0.9}),
+    effect('ToneMapping', 'Tone mapping', {'exposure': 1}, {'mode': 'ACESFilmic'}),
+    effect('HueAndSaturation', 'Vivid colors', {'hue': 0, 'saturation': 0.02}),
+    effect('ColorGrading', 'Mood', {'contrast': 0.12, 'sharpness': 0.35, 'vignette': 0.22, 'grain': 0.1},
+           {'shadowsColor': '122;122;140', 'highlightsColor': '133;128;126'}),
+    effect('AdaptiveResolution', 'Smooth on slow devices', {'targetFramerate': 60, 'minimumResolution': 60, 'maximumResolution': 100}),
+], camera3DFarPlaneDistance=130000, camera3DNearPlaneDistance=6, camera3DFieldOfView=64)
 
 exec(compile(open(os.path.join(HERE, 'events.py')).read(), 'events.py', 'exec'))
 
@@ -132,7 +160,7 @@ def shared_data(scene_objects):
 template = json.load(open(os.path.join(HERE, 'data', 'project-template.json')))
 project = template
 project['properties'].update({
-    'name': 'Fuji Drift', 'description': 'Drift around a lake at the foot of Mount Fuji. Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License): https://github.com/diffusionstudio/fuji-drift', 'projectUuid': stable_id('project'),
+    'name': 'Fuji Drift', 'description': 'Two roads in Japan to drift on: around a lake at the foot of Mount Fuji, and a mountain pass in autumn, above a sea of clouds. Race against the ghost of your best lap. Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License): https://github.com/diffusionstudio/fuji-drift', 'projectUuid': stable_id('project'),
     'packageName': 'com.example.fujidrift', 'windowWidth': 1280, 'windowHeight': 720, 'maxFPS': 60, 'minFPS': 20,
     'orientation': 'landscape', 'antialiasingMode': 'MSAA', 'antialisingEnabledOnMobile': False,
     'sizeOnStartupMode': 'adaptWidth', 'playableDevices': ['keyboard', 'mobile']})
@@ -141,21 +169,33 @@ project['properties']['loadingScreen']['warmUpScenes'] = True
 project['resources'] = {'resources': list(resources.values())}
 
 
-def make_scene(name, color, scene_objects, scene_instances, scene_folders, layers, scene_events, variables=(), groups=()):
-    return {**copy.deepcopy(template['layouts'][0]), 'name': name, 'mangledName': name, 'title': '', **dict(zip('rvb', color)),
-            'objects': scene_objects, 'instances': scene_instances, 'layers': layers, 'events': scene_events,
-            'variables': list(variables), 'objectsGroups': list(groups), 'behaviorsSharedData': shared_data(scene_objects),
-            'objectsFolderStructure': {'folderName': '__ROOT', 'children': [
-                {'folderName': folder, 'children': [{'objectName': child} for child in children]}
-                for folder, children in scene_folders.items()]}}
+def folder_structure(content):
+    return {'folderName': '__ROOT', 'children': [
+        {'folderName': folder, 'children': [{'objectName': child} for child in children]} for folder, children in content.folders.items()]}
+
+
+def make_scene(content, color, layers, scene_events, variables=()):
+    return {**copy.deepcopy(template['layouts'][0]), 'name': content.name, 'mangledName': content.name.replace(' ', '_32_'), 'title': '',
+            **dict(zip('rvb', color)), 'objects': content.objects, 'instances': content.instances, 'layers': layers, 'events': scene_events,
+            'variables': list(variables), 'objectsGroups': [{'name': 'GrassObjects', 'objects': [{'name': o['name']} for o in content.objects if o['type'] == 'Terrain3D::TerrainGrass']}] if content is not MENU else [],
+            'behaviorsSharedData': shared_data(content.objects + SHARED.objects),
+            'objectsFolderStructure': folder_structure(content)}
 
 
 project['layouts'] = [
-    make_scene('Menu', (10, 32, 42), menu_objects, menu_instances, menu_folders, [layer('')], menu_events),
-    make_scene('Race', (150, 190, 230), objects, instances, folders, [base_layer] + interface_layers, events, scene_variables, object_groups),
+    make_scene(MENU, (10, 32, 42), menu_layers, menu_events, menu_variables),
+    make_scene(NORTH_SHORE, (150, 190, 230), [base_layer] + interface_layers, north_shore_events, race_variables('North Shore', 'NorthShore')),
+    make_scene(MOMIJI_PASS, (222, 186, 184), [pass_layer] + interface_layers, momiji_pass_events, race_variables('Momiji Pass', 'MomijiPass')),
 ]
-project['firstLayout'] = 'Menu'
+project['firstLayout'] = MENU.name
+project['objects'], project['objectsFolderStructure'] = SHARED.objects, folder_structure(SHARED)
+project['variables'] = global_variables
+project['externalEvents'] = [{'name': name, 'associatedLayout': NORTH_SHORE.name, 'lastChangeTimeStamp': 0, 'events': content}
+                             for name, content in (('Race rules', race_events), ('Settings', settings_events))]
+project['externalLayouts'] = [{'name': 'Race interface', 'associatedLayout': NORTH_SHORE.name, 'instances': SHARED.instances,
+                               'editionSettings': copy.deepcopy(template['layouts'][0].get('uiSettings', {}))}]
 project['eventsFunctionsExtensions'] = [load_extension(name) for name in extension_names]
+add_variants(project['eventsFunctionsExtensions'])
 tests_folder = os.path.join(HERE, 'tests')
 project['tests'] = []
 for file in sorted(os.listdir(tests_folder)):
@@ -164,4 +204,4 @@ for file in sorted(os.listdir(tests_folder)):
                              'description': source.split('\n')[0].lstrip('/ ')})
 path = os.path.join(ROOT, SLUG + '.json')
 json.dump(project, open(path, 'w'), indent=1, ensure_ascii=False)
-print(path, os.path.getsize(path) // 1024, 'KB', len(objects), 'objects', len(instances), 'instances')
+print(path, os.path.getsize(path) // 1024, 'KB', len(resources), 'resources')

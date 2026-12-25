@@ -1,4 +1,4 @@
-# The interface, the menu and the events. Run by game.py.
+# The interface, the menu and the events. Run by game.py. Objects of the interface are shared by the two tracks.
 
 # ---------------------------------------------------------------- short ways to write events
 
@@ -52,6 +52,18 @@ def layer_effect_color(name, parameter, color, forest_color):
     return act('SetLayerEffectStringParameter', '', '""', '"%s"' % name, '"%s"' % parameter, ' + ";" + '.join(parts))
 
 
+def link(name):
+    return {'type': 'BuiltinCommonInstructions::Link', 'include': {'includeConfig': 0}, 'target': name}
+
+
+def set_string(name, value):
+    return act('SetStringVariable', name, '=', value)
+
+
+def is_string(name, sign, value):
+    return cond('StringVariable', name, sign, value)
+
+
 def set_flag(name, value):
     return act('SetBooleanVariable', name, 'True' if value else 'False', '')
 
@@ -91,6 +103,7 @@ def anchor(left=0, top=0, right=0, bottom=0):
 
 TOP_LEFT, TOP_RIGHT = anchor(left=1, top=1), anchor(left=2, top=1)
 BOTTOM_LEFT, BOTTOM_RIGHT, CENTERED = anchor(left=1, top=2), anchor(left=2, top=2), anchor(left=4, top=2)
+MIDDLE = anchor(left=4, top=4)
 
 
 def sprite(folder, name, images, behaviors=(), centered=False):
@@ -121,6 +134,11 @@ def text(folder, name, string, size, font=BOLD, color='255;255;255', behaviors=(
                     'lineHeight': 0, 'color': color}})
 
 
+extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'Reflections3D', 'Clouds3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
+                   'MultitouchDrivingControls', 'ThirdPersonCamera', 'ButtonStates', 'ParticleEmitter3D']
+exec(compile(open(os.path.join(HERE, 'interface.py')).read(), 'interface.py', 'exec'))
+
+
 def show(name, x, y, layer='Interface', size=None, z_order=10, **options):
     return place(name, x, y, layer=layer, size=size and (*size, 0), z_order=z_order, **options)
 
@@ -133,11 +151,11 @@ def button(name, file, identifier, extra=()):
 
 sprite('Interface', 'Stripes', [('', 'stripes.png')], [TOP_LEFT])
 text('Interface', 'Title', 'FUJI DRIFT', 18, behaviors=[TOP_LEFT])
-text('Interface', 'DriftText', 'North Shore', 34, behaviors=[TOP_LEFT])
+text('Interface', 'DriftText', '', 34, behaviors=[TOP_LEFT])
 text('Interface', 'LapText', 'Lap', 18, NORMAL, behaviors=[TOP_LEFT])
 sprite('Interface', 'Compass', [('', 'compass.png')], [TOP_RIGHT], centered=True)
 text('Interface', 'North', 'N', 16, NORMAL, behaviors=[TOP_RIGHT])
-sprite('Interface', 'SoundButton', [('On', 'sound-on.png'), ('Off', 'sound-off.png')], [TOP_RIGHT], centered=True)
+sprite('Interface', 'PauseButton', [('', 'pause.png')], [TOP_RIGHT], centered=True)
 sprite('Interface', 'RestartButton', [('', 'restart.png')], [TOP_RIGHT], centered=True)
 sprite('Interface', 'Dial', [('', 'dial.png')], [BOTTOM_RIGHT], centered=True)
 sprite('Interface', 'Needle', [('', 'needle.png')], [BOTTOM_RIGHT], centered=True)
@@ -153,7 +171,7 @@ show('DriftText', 34, 54)
 show('LapText', 36, 98)
 show('Compass', 1230, 62)
 show('North', 1224, 16)
-show('SoundButton', 1230, 118)
+show('PauseButton', 1230, 118)
 show('RestartButton', 1230, 170)
 DIAL_X, DIAL_Y, DIAL_SIZE = 1128, 574, 290
 show('Dial', DIAL_X, DIAL_Y, size=(DIAL_SIZE, DIAL_SIZE), z_order=10)
@@ -188,20 +206,66 @@ show('BrakePedal', 1012, 636, 'TouchControls', size=(112, 112))
 show('DriftButton', 1046, 500, 'TouchControls', size=(112, 112))
 show('NitroButton', 1186, 430, 'TouchControls', size=(100, 100))
 
-interface_layers = [layer('Interface'), layer('TouchControls')]
+# ---------------------------------------------------------------- menus and dialogs, from the asset store
+add_store_object('Dialogs', 'PauseDialog', 'Racing Pause Dialog', {
+    'OtherButtons': 'Settings', 'MainMenuScene': MENU.name}, [MIDDLE])
+# Each track has its own dialog, as the leaderboard is chosen in the properties of the object.
+for track in (NORTH_SHORE, MOMIJI_PASS):
+    go_to(track)
+    add_store_object('Dialogs', 'BestTimeDialog', 'Racing Leaderboard Dialog', {
+        'LeaderboardId': '', 'Format': 'MM:SS.ms', 'ScoreLabelText': 'Best lap: '}, [MIDDLE], variant_name='Racing Best Lap Dialog', removed=('BestScoreLabel',),
+        labels={'RetryTextButton': 'Close'})
+go_to(SHARED)
+add_store_object('Dialogs', 'SettingsDialog', 'Racing Compact Settings Dialog', {'StorageName': 'FujiDriftSettings'}, [MIDDLE])
+show_centered('PauseDialog')
+
+interface_layers = [layer('Interface'), layer('TouchControls'), layer('Dialogs')]
+
+# ---------------------------------------------------------------- shared by the menu and the tracks
+
+global_variables = [
+    variable('AreLeaderboardsReady', False),
+    variable('SelectedTrack', 'North Shore'),
+]
+
+
+def format_time(value):
+    """1:23.45"""
+    return ('ToString(floor((%s) / 60)) + ":" + SubStr(ToString(100 + floor(mod(%s, 60))), 1, 2) + "." + SubStr(ToString(100 + floor(mod((%s) * 100, 100))), 1, 2)'
+            % (value, value, value))
+
+
+settings_events = [
+    comment('The settings of the menu and of the pause. The dialog saves and loads them by itself: to add one, add an action here, and read its value where it is used.'),
+    event([AT_START], [
+        act('Create', '', 'SettingsDialog', 'SceneWindowWidth() / 2 - %d' % (object_sizes['SettingsDialog'][0] / 2),
+            'SceneWindowHeight() / 2 - %d' % (object_sizes['SettingsDialog'][1] / 2), '"Dialogs"'),
+        act('ChangePlan', 'SettingsDialog', '=', '200'),
+        act('SettingsDialog::SettingsDialog::AddSlider', 'SettingsDialog', '"Music"', '"Music"', '0', '100', '60', '5', '"%"', '""', ''),
+        act('SettingsDialog::SettingsDialog::AddSlider', 'SettingsDialog', '"Sounds"', '"Engine and sounds"', '0', '100', '80', '5', '"%"', '""', ''),
+        act('SettingsDialog::SettingsDialog::AddChoice', 'SettingsDialog', '"Graphics"', '"Graphics"', '"Automatic,Beautiful,Fast"', '0', '""', ''),
+        act('SettingsDialog::SettingsDialog::AddToggle', 'SettingsDialog', '"Ghost"', '"Ghost of your best lap"', 'yes', '""', ''),
+    ]),
+    event([], [act('ModVolumeMusicCanal', '', '1', '=', 'SettingsDialog.NumberValue("Music") * 0.7')]),
+]
 
 # ---------------------------------------------------------------- race
 
-# The gears, the friction or the camera are settings of the behaviors of the car: only the rules of the game are here.
-scene_variables = [
-    variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
-    variable('Wetness', 0), variable('DustAmount', 0), variable('ForestShade', 0), variable('Nitro', 2), variable('IsNitroUsed', False), variable('IsLapValid', False),
-    variable('BestLap', 0), variable('DriftPoints', 0), variable('FieldOfView', 64), variable('IsSoundOn', True), variable('MustGoBackToRoad', False),
-    variable('RoadSide', 0),
-]
-object_groups = []
-extension_names = ['Terrain3D', 'Water3D', 'Road3D', 'CarEffects3D', 'Reflections3D', 'PhysicsCar3DKeyMapper', 'SpriteMultitouchJoystick',
-                   'MultitouchDrivingControls', 'ThirdPersonCamera']
+
+def race_variables(name, key):
+    """Variables of the scene of a track. The gears, the friction or the camera are settings of the behaviors of the car."""
+    numbers = {'type': 'array', 'children': []}
+    lap = [{'name': part, **copy.deepcopy(numbers)} for part in ('X', 'Y', 'Z', 'Angle', 'RotationX', 'RotationY')]
+    return [
+        variable('TrackName', name), variable('TrackKey', key),
+        variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
+        variable('Wetness', 0), variable('DustAmount', 0), variable('ForestShade', 0), variable('Nitro', 2), variable('IsNitroUsed', False),
+        variable('IsLapValid', False), variable('BestLap', 0), variable('IsNewBestLap', False), variable('BestDrift', 0), variable('DriftPoints', 0),
+        variable('FieldOfView', 64), variable('MustGoBackToRoad', False), variable('RoadSide', 0), variable('IsFast', False),
+        {'name': 'RecordedLap', 'type': 'structure', 'children': lap}, {'name': 'GhostLap', 'type': 'structure', 'children': copy.deepcopy(lap)},
+        variable('GhostJson', ''), variable('GhostFrame', 0),
+    ]
+
 
 CAR_X, CAR_Y = 'Car.CenterX()', 'Car.CenterY()'
 put_on_road = [
@@ -216,16 +280,43 @@ put_on_road = [
     act('ThirdPersonCamera::ThirdPersonCamera::JumpToTargetedRotation', 'Car', 'ThirdPersonCamera', ''),
 ]
 
-events = [
-    comment('Fuji Drift\nDrive around the lake, and drift: steer and tap the hand brake (Space), then counter-steer.\n\n'
-            'The car is set up in its behaviors (3D physics car, drift handling, wheel dust, engine sound...), '
-            'and the landscape in the properties of its objects (terrain, road, trees...).'),
+GHOST_STEP = 0.15
+GHOST_PARTS = {'X': 'Car.X()', 'Y': 'Car.Y()', 'Z': 'Car.Object3D::Z()', 'Angle': 'Car.Angle()',
+               'RotationX': 'Car.Object3D::RotationX()', 'RotationY': 'Car.Object3D::RotationY()'}
+
+
+def ghost(part, mix='lerp'):
+    return '%s(GhostLap.%s[floor(GhostFrame)], GhostLap.%s[floor(GhostFrame) + 1], mod(GhostFrame, 1))' % (mix, part, part)
+
+
+def fast_graphics(is_fast):
+    on = 'no' if is_fast else 'yes'
+    return [
+        *[act('EnableLayerEffect', '', '""', '"%s"' % name, on) for name in ('Glow', 'Sun rays', 'Mood', 'Contact shadows')],
+        act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0' if is_fast else '14000'),
+        act('SetLayerEffectStringParameter', '', '""', '"Sun"', '"shadowQuality"', '"medium"' if is_fast else '"high"'),
+        act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', on, ''),
+        act('Hide' if is_fast else 'Montre', 'GrassObjects', *([] if is_fast else [''])),
+    ]
+
+
+race_events = [
+    comment('The rules of the race, for all the tracks: the scene of a track has a link to these events.\n'
+            'Drive a lap as fast as you can, and drift: steer and tap the hand brake (Space), then counter-steer.\n\n'
+            'The car is a global object, set up in its behaviors (3D physics car, drift handling, wheel dust, engine sound...). '
+            'The interface is in the external layout "Race interface".'),
     group('Start', [
         event([AT_START], [
-            act('ReadNumberFromStorage', '"FujiDrift"', '"BestLap"', '', 'BestLap'),
+            act('BuiltinExternalLayouts::CreateObjectsFromExternalLayout', '', '"Race interface"', '0', '0', '0'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"BestLap" + TrackKey', '', 'BestLap'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"BestDrift" + TrackKey', '', 'BestDrift'),
+            act('ReadStringFromStorage', '"FujiDrift"', '"Ghost" + TrackKey', '', 'GhostJson'),
             act('ResetTimer', '', '"Lap"'),
+            act('ResetTimer', '', '"GhostRecord"'),
             act('HideLayer', '', '"TouchControls"'),
         ]),
+        event([AT_START], [set_text('DriftText', 'TrackName')]),
+        event([AT_START, is_string('GhostJson', '!=', '""')], [act('JSONToVariableStructure2', 'GhostJson', 'GhostLap')]),
         event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [
             act('ShowLayer', '', '"TouchControls"'),
             act('Hide', 'Joystick'),
@@ -235,17 +326,19 @@ events = [
             act('SetXY', 'NitroBar', '=', 'NitroButton.X() - 32', '=', 'NitroButton.Y() - 66'),
         ]),
         comment('The joystick appears under the thumb, anywhere on the left of the screen.'),
-        event([cond('SystemInfo::HasTouchScreen', ''),
+        event([cond('SystemInfo::HasTouchScreen', ''), cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '', inverted=True),
                cond('SpriteMultitouchJoystick::HasTouchStartedOnScreenSide', '', 'Joystick', '"Left"', '')], [
             act('SpriteMultitouchJoystick::SpriteMultitouchJoystick::TeleportAndPress', 'Joystick', '')]),
-        comment('Lighter visuals for phones.'),
-        event([AT_START, cond('SystemInfo::IsMobile', '')], [act('EnableLayerEffect', '', '""', '"Glow"', 'no'),
-            act('EnableLayerEffect', '', '""', '"Sun rays"', 'no'), act('Hide', 'Grass'), act('Hide', 'ForestGrass'),
-            act('EnableLayerEffect', '', '""', '"Mood"', 'no'),
-            act('EnableLayerEffect', '', '""', '"Contact shadows"', 'no'),
-            act('SetLayerEffectParameter', '', '""', '"Sun"', '"distantShadowDistance"', '0'),
-            act('SetLayerEffectStringParameter', '', '""', '"Sun"', '"shadowQuality"', '"medium"'),
-            act('Reflections3D::RealTimeReflections::SetUpdated', 'Car', 'Reflections', 'no', '')]),
+    ]),
+    group('Settings', [
+        link('Settings'),
+        comment('Lighter visuals for phones, unless the player chooses "Beautiful".'),
+        event([], [set_flag('IsFast', False)]),
+        event([cond('SettingsDialog::SettingsDialog::ChoiceValue', 'SettingsDialog', '=', '"Fast"', '"Graphics"', '')], [set_flag('IsFast', True)]),
+        event([cond('SettingsDialog::SettingsDialog::ChoiceValue', 'SettingsDialog', '=', '"Automatic"', '"Graphics"', ''), cond('SystemInfo::IsMobile', '')],
+              [set_flag('IsFast', True)]),
+        event([is_flag('IsFast'), ONCE], fast_graphics(True)),
+        event([is_flag('IsFast', False), ONCE], fast_graphics(False)),
     ]),
     group('Ground under the car', [
         event([], [
@@ -268,18 +361,6 @@ events = [
         ]),
         event([is_true('max(Paved, Wetness)', '>', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"235;238;240"', '')]),
         event([is_true('max(Paved, Wetness)', '<=', '0.5')], [act('CarEffects3D::WheelDust::SetDustColor', 'Car', 'WheelDust', '"216;188;150"', '')]),
-    ]),
-    group('Darker and mistier in the forest', [
-        comment('The road is wet where the forest is dense. ForestShade slowly goes from 0 (open fields) to 1 (forest).'),
-        event([], [
-            set_number('ForestShade', '=', 'lerp(ForestShade, clamp(Wetness * 1.6, 0, 1), 1 - exp(-1.2 * TimeDelta()))'),
-            layer_effect('Haze', 'density', '0.00003 + 0.00012 * ForestShade'),
-            layer_effect_color('Haze', 'color', (170, 194, 220), (104, 126, 132)),
-            layer_effect('Sky light', 'intensity', '0.45 + 0.25 * ForestShade'),
-            layer_effect('Sky', 'environmentIntensity', '0.75 + 0.15 * ForestShade'),
-            layer_effect('Sun', 'intensity', '1.35 + 0.45 * ForestShade'),
-            layer_effect('Sun rays', 'intensity', '0.22 + 0.2 * ForestShade'),
-        ]),
     ]),
     group('Slower off the road', [
         comment('Plants and soft ground slow the car down, above 25 km/h.'),
@@ -314,22 +395,48 @@ events = [
             event([is_true('Car.DriftHandling::DriftAngle()', '<', '0')], [
                 set_text('DriftText', '"Right drift · " + ToString(round(-Car.DriftHandling::DriftAngle())) + "°"')]),
         ]),
-        event([cond('CompareTimer', '', '"DriftEnd"', '>', '0.8'), ONCE], [set_text('DriftText', '"+" + ToString(round(DriftPoints)) + " points"')]),
+        event([cond('CompareTimer', '', '"DriftEnd"', '>', '0.8'), ONCE], [set_text('DriftText', '"+" + ToString(round(DriftPoints)) + " points"')], [
+            event([is_number('DriftPoints', '>', 'BestDrift')], [
+                set_number('BestDrift', '=', 'round(DriftPoints)'), act('EcrireFichierExp', '"FujiDrift"', '"BestDrift" + TrackKey', 'BestDrift'),
+                set_text('DriftText', '"Best drift: " + ToString(BestDrift) + " points"')])]),
         event([cond('CompareTimer', '', '"DriftEnd"', '>', '3')], [
-            set_number('DriftPoints', '=', '0'), set_text('DriftText', '"North Shore"'), act('RemoveTimer', '', '"DriftEnd"')]),
+            set_number('DriftPoints', '=', '0'), set_text('DriftText', 'TrackName'), act('RemoveTimer', '', '"DriftEnd"')]),
     ]),
     group('Laps', [
         comment('The middle of the lap must be reached: turning back at the start does not count.'),
         event([is_true('abs(RoadDistance - Road.Length() / 2)', '<', '2000')], [set_flag('IsLapValid', True)]),
         event([is_true('PreviousRoadDistance', '>', 'Road.Length() * 0.9'), is_true('RoadDistance', '<', 'Road.Length() * 0.1')], [], [
-            event([is_flag('IsLapValid')], [], [
+            event([is_flag('IsLapValid')], [set_text('DriftText', '"Lap: " + ' + format_time('TimerElapsedTime("Lap")')), act('ResetTimer', '', '"DriftEnd"')], [
                 event([any_of(is_number('BestLap', '=', '0'), cond('CompareTimer', '', '"Lap"', '<', 'BestLap'))], [
                     set_number('BestLap', '=', 'TimerElapsedTime("Lap")'),
-                    act('EcrireFichierExp', '"FujiDrift"', '"BestLap"', 'BestLap'),
+                    set_flag('IsNewBestLap', True),
+                    set_text('DriftText', '"New best lap: " + ' + format_time('BestLap')),
+                    set_string('GhostJson', 'ToJSON(RecordedLap)'),
+                    act('JSONToVariableStructure2', 'GhostJson', 'GhostLap'),
+                    act('EcrireFichierExp', '"FujiDrift"', '"BestLap" + TrackKey', 'BestLap'),
+                    act('EcrireFichierTxt', '"FujiDrift"', '"Ghost" + TrackKey', 'GhostJson'),
                 ]),
             ]),
-            event([], [set_flag('IsLapValid', False), act('ResetTimer', '', '"Lap"')]),
+            event([], [set_flag('IsLapValid', False), act('ResetTimer', '', '"Lap"'), act('ResetTimer', '', '"GhostRecord"'),
+                       *[act('ClearVariableChildren', 'RecordedLap.' + part) for part in GHOST_PARTS]]),
         ]),
+    ]),
+    group('Ghost of the best lap', [
+        comment('The position of the car is recorded about 7 times by second, and played again by another car.'),
+        event([is_true('TimerElapsedTime("Lap")', '>=', 'VariableChildCount(RecordedLap.X) * %s' % GHOST_STEP)], [
+            act('PushNumber', 'RecordedLap.' + part, 'round(10 * %s) / 10' % value) for part, value in GHOST_PARTS.items()]),
+        event([], [set_number('GhostFrame', '=', 'TimerElapsedTime("Lap") / %s' % GHOST_STEP), act('Hide', 'GhostCar')]),
+        event([cond('SettingsDialog::SettingsDialog::IsToggleOn', 'SettingsDialog', '"Ghost"', ''),
+               is_true('GhostFrame + 1', '<', 'VariableChildCount(GhostLap.X)')], [
+            act('Montre', 'GhostCar', ''),
+            act('SetXY', 'GhostCar', '=', ghost('X'), '=', ghost('Y')),
+            act('Scene3D::Base3DBehavior::SetZ', 'GhostCar', 'Object3D', '=', ghost('Z')),
+            act('SetAngle', 'GhostCar', '=', ghost('Angle', 'lerpAngle')),
+            act('Scene3D::Base3DBehavior::SetRotationX', 'GhostCar', 'Object3D', '=', ghost('RotationX', 'lerpAngle')),
+            act('Scene3D::Base3DBehavior::SetRotationY', 'GhostCar', 'Object3D', '=', ghost('RotationY', 'lerpAngle')),
+        ]),
+        comment('Too near, it would hide the car.'),
+        event([is_true('DistanceBetweenPositions(Car.X(), Car.Y(), GhostCar.X(), GhostCar.Y())', '<', '170')], [act('Hide', 'GhostCar')]),
     ]),
     group('Put the car back on the road', [
         event([any_of(is_key_pressed_now('r'), cond('CompareTimer', '', '"Flipped"', '>', '2'))], [set_flag('MustGoBackToRoad', True)]),
@@ -364,57 +471,163 @@ events = [
         event([is_number('BestLap', '>', '0')], [
             set_text('LapText', 'LapText.Text::Value() + "   Best " + ToString(floor(BestLap / 60)) + ":" + SubStr(ToString(100 + floor(mod(BestLap, 60))), 1, 2)')]),
     ]),
-    group('Sound and menu', [
-        event([is_key_pressed_now('m')], [act('SetBooleanVariable', 'IsSoundOn', 'Toggle', '')]),
-        event([cond('MouseButtonFromTextReleased', '', '"Left"'), cond('IsCursorOnObject', 'SoundButton', '', '', '')], [act('SetBooleanVariable', 'IsSoundOn', 'Toggle', '')]),
-        event([is_flag('IsSoundOn'), ONCE], [act('SetGlobalVolume', '', '=', '100'), act('SetAnimationName', 'SoundButton', '"On"')]),
-        event([is_flag('IsSoundOn', False), ONCE], [act('SetGlobalVolume', '', '=', '0'), act('SetAnimationName', 'SoundButton', '"Off"')]),
-        event([is_key_pressed_now('Escape')], [act('Scene', '', '"Menu"', '')]),
+    group('Pause', [
+        comment('Escape, P and the Start button of a gamepad are handled by the dialog.'),
+        event([cond('MouseButtonFromTextReleased', '', '"Left"'), cond('IsCursorOnObject', 'PauseButton', '', '', '')],
+              [act('PauseMenu::PauseDialog::Open', 'PauseDialog', '')]),
+        event([cond('PauseMenu::PauseDialog::IsButtonClicked', 'PauseDialog', '"Settings"', '')], [act('SettingsDialog::SettingsDialog::Open', 'SettingsDialog', '')]),
+        comment('The engine is silent during the pause.'),
+        event([], [act('CarEffects3D::EngineSound::SetVolume', 'Car', 'EngineSound', '0.9 * SettingsDialog.NumberValue("Sounds")', '')]),
+        event([cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '')], [act('CarEffects3D::EngineSound::SetVolume', 'Car', 'EngineSound', '0', '')]),
+    ]),
+    group('Leaderboards', [
+        comment('A new best lap can be sent from the pause dialog. To use leaderboards: create one by track (sorted from the lowest score, as they are times), '
+                'choose it in the properties of the object "BestTimeDialog" of the scene of the track and in the actions of the menu, '
+                'then set the global variable "AreLeaderboardsReady" to true.'),
+        event([is_flag('IsNewBestLap'), is_flag('AreLeaderboardsReady'), ONCE], [
+            act('PauseMenu::PauseDialog::SetButtons', 'PauseDialog', '"Resume"', '"Restart"', '"Send best lap,Settings"', '"Main menu"', '')]),
+        event([cond('PauseMenu::PauseDialog::IsButtonClicked', 'PauseDialog', '"Send best lap"', '')], [
+            act('Create', '', 'BestTimeDialog', 'SceneWindowWidth() / 2 - 300', 'SceneWindowHeight() / 2 - 220', '"Dialogs"'),
+            act('ChangePlan', 'BestTimeDialog', '=', '150'),
+            act('LeaderboardDialog::LeaderboardDialog::SetTitle', 'BestTimeDialog', '=', 'TrackName', ''),
+            act('LeaderboardDialog::LeaderboardDialog::SetScore', 'BestTimeDialog', '=', 'round(BestLap * 1000) / 1000', ''),
+        ]),
+        event([any_of(cond('LeaderboardDialog::LeaderboardDialog::IsScoreSubmitted', 'BestTimeDialog', ''),
+                      cond('LeaderboardDialog::LeaderboardDialog::IsRestartClicked', 'BestTimeDialog', ''))], [act('Delete', 'BestTimeDialog', '')]),
     ]),
 ]
 
 
-def make_menu():
-    """The first scene: it only needs the picture of the map, so the game shows something very quickly."""
-    global objects, instances, folders
-    race = objects, instances, folders
-    objects, instances, folders = [], [], {}
-    sprite('Menu', 'Map', [('', 'menu-map.webp')], centered=True)
-    sprite('Menu', 'Stripes', [('', 'stripes.png')], [TOP_LEFT])
-    text('Menu', 'Title', 'FUJI DRIFT', 64, behaviors=[TOP_LEFT])
-    text('Menu', 'Subtitle', 'North Shore, Mount Fuji · 3.56 km loop', 24, NORMAL, behaviors=[TOP_LEFT])
-    sprite('Menu', 'PlayButton', [('', 'button-play.png')], [TOP_LEFT, {
-        'name': 'ButtonFSM', 'type': 'ButtonStates::ButtonFSM', 'ShouldCheckHovering': True, 'State': 'Idle', 'TouchId': 0,
-        'TouchIsInside': False, 'MouseIsInside': False, 'Index': 0}])
-    text('Menu', 'Keys', 'Drive  Arrows or WASD      Drift  Space      Nitro  Shift      Back on the road  R      Sound  M', 18, NORMAL,
-         behaviors=[BOTTOM_LEFT])
-    text('Menu', 'Credits', 'Adapted from and inspired by Fuji Drift by Diffusion Studio (MIT License) - github.com/diffusionstudio/fuji-drift', 14, NORMAL, color='214;226;232', behaviors=[BOTTOM_LEFT])
-    show('Map', 640, 360, '', size=(1280, 853), z_order=1)
-    show('Stripes', 38, 40, '')
-    show('Title', 46, 66, '')
-    show('Subtitle', 48, 146, '')
-    show('PlayButton', 40, 196, '')
-    show('Keys', 48, 598, '')
-    show('Credits', 48, 632, '')
-    menu_events = [
-        event([AT_START], [act('SetGlobalVolume', '', '=', '100'), act('PrioritizeLoadingOfScene', '', '"Race"')]),
-        event([cond('SystemInfo::HasTouchScreen', ''), AT_START], [act('Hide', 'Keys')]),
-        comment('The map always covers the screen, and moves slowly.'),
-        event([], [
-            act('ScalableCapability::ScalableBehavior::SetValue', 'Map', 'Scale', '=',
-                'max(SceneWindowWidth() / 1920, SceneWindowHeight() / 1280) * (1.06 + 0.05 * sin(TimeFromStart() / 9))'),
-            act('SetCenter', 'Map', '=', 'SceneWindowWidth() / 2', '=', 'SceneWindowHeight() / 2'),
-            act('OpacityCapability::OpacityBehavior::SetValue', 'PlayButton', 'Opacity', '=', '255'),
-        ]),
-        event([cond('ButtonStates::ButtonFSM::IsHovered', 'PlayButton', 'ButtonFSM', '')], [
-            act('OpacityCapability::OpacityBehavior::SetValue', 'PlayButton', 'Opacity', '=', '210')]),
-        event([any_of(cond('ButtonStates::ButtonFSM::IsClicked', 'PlayButton', 'ButtonFSM', ''), is_key_pressed_now('Return'), is_key_pressed_now('Space'))],
-              [act('Scene', '', '"Race"', '')]),
+def track_events(music, mood):
+    return [
+        link('Race rules'),
+        event([AT_START], [act('PlayMusicCanal', '', resource(music, 'audio'), '1', 'yes', '40', '1')]),
+        *mood,
     ]
-    menu = (objects, instances, folders, menu_events)
-    objects, instances, folders = race
-    return menu
 
 
-menu_objects, menu_instances, menu_folders, menu_events = make_menu()
-extension_names.append('ButtonStates')
+north_shore_events = track_events('music-north-shore.m4a', [
+    group('Darker and mistier in the forest', [
+        comment('The road is wet where the forest is dense. ForestShade slowly goes from 0 (open fields) to 1 (forest).'),
+        event([], [
+            set_number('ForestShade', '=', 'lerp(ForestShade, clamp(Wetness * 1.6, 0, 1), 1 - exp(-1.2 * TimeDelta()))'),
+            layer_effect('Haze', 'density', '0.00003 + 0.00012 * ForestShade'),
+            layer_effect_color('Haze', 'color', (170, 194, 220), (104, 126, 132)),
+            layer_effect('Sky light', 'intensity', '0.45 + 0.25 * ForestShade'),
+            layer_effect('Sky', 'environmentIntensity', '0.75 + 0.15 * ForestShade'),
+            layer_effect('Sun', 'intensity', '1.35 + 0.45 * ForestShade'),
+            layer_effect('Sun rays', 'intensity', '0.22 + 0.2 * ForestShade'),
+        ]),
+    ]),
+])
+momiji_pass_events = track_events('music-momiji-pass.m4a', [
+    group('Mist near the clouds', [
+        comment('ForestShade slowly goes from 0 (on the ridge) to 1 (near the clouds).'),
+        event([], [
+            set_number('ForestShade', '=', 'lerp(ForestShade, clamp(1 - Car.Object3D::Z() / 1000, 0, 1), 1 - exp(-1.2 * TimeDelta()))'),
+            layer_effect('Haze', 'density', '0.000021 + 0.00006 * ForestShade'),
+            layer_effect('Sun rays', 'intensity', '0.3 + 0.25 * ForestShade'),
+        ]),
+    ]),
+    group('Leaves in the wind', [
+        comment('They fall ahead of the car: the faster, the farther.'),
+        event([], [
+            act('SetXY', 'FallingLeaves', '=', 'Car.CenterX() + Car.Physics3D::LinearVelocityX() * 1.4', '=', 'Car.CenterY() + Car.Physics3D::LinearVelocityY() * 1.4'),
+            act('ParticleEmitter3D::ParticleEmitter3D::SetZ', 'FallingLeaves', '=', 'Car.Object3D::Z() + 190'),
+        ]),
+    ]),
+])
+
+
+# ---------------------------------------------------------------- the menu: it only needs pictures, so the game shows something very quickly
+go_to(MENU)
+TRACKS = (('North Shore', 'NorthShore', 'north-shore', '3.56 km around the lake, at the foot of Mount Fuji'),
+          ('Momiji Pass', 'MomijiPass', 'momiji-pass', '3.67 km in the maples, above a sea of clouds'))
+sprite('Background', 'Picture', [(name, 'menu-%s.webp' % file) for name, _, file, _ in TRACKS], centered=True)
+sprite('Background', 'NextPicture', [(name, 'menu-%s.webp' % file) for name, _, file, _ in TRACKS], centered=True)
+LEFT_MIDDLE = anchor(left=1, top=4)
+add_store_object('Menus', 'MainMenu', 'Racing Side Title Menu', {
+    'TitleText': 'Fuji Drift', 'SubtitleText': 'Two roads in Japan', 'PlayText': 'Race', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': 'Settings',
+    'CreditsText': 'Credits', 'QuitText': '', 'FooterText': 'Press Enter or A'}, [LEFT_MIDDLE])
+add_store_object('Menus', 'TrackMenu', 'Racing Side Title Menu', {
+    'TitleText': 'Choose', 'SubtitleText': 'a road', 'PlayText': '', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': '', 'CreditsText': '', 'QuitText': '',
+    'FooterText': 'Best laps are saved on this device', 'ShouldShowOnCreation': False}, [LEFT_MIDDLE])
+add_store_object('Dialogs', 'CreditsDialog', 'Racing Info Dialog', {
+    'TitleText': 'Credits', 'ButtonLabel': 'OK', 'MessageText': 'Adapted from and inspired by\nFuji Drift, by Diffusion Studio\n(MIT License)'}, [MIDDLE])
+text('Infos', 'TrackTitle', 'North Shore', 54, behaviors=[BOTTOM_RIGHT], align='right')
+text('Infos', 'TrackInfo', '', 22, NORMAL, behaviors=[BOTTOM_RIGHT], align='right')
+text('Infos', 'TrackBest', '', 26, color='255;205;60', behaviors=[BOTTOM_RIGHT], align='right')
+text('Infos', 'Keys', 'Drive  Arrows or WASD      Drift  Space      Nitro  Shift      Back on the road  R      Pause  Esc', 17, NORMAL, behaviors=[BOTTOM_LEFT])
+show('Picture', 640, 360, '', size=(1280, 720), z_order=1)
+show('NextPicture', 640, 360, '', size=(1280, 720), z_order=2, opacity=0)
+show('MainMenu', 48, 118, 'Menu')
+show('TrackMenu', 48, 118, 'Menu')
+show('TrackTitle', 900, 520, 'Menu')
+show('TrackInfo', 900, 588, 'Menu')
+show('TrackBest', 900, 622, 'Menu')
+show('Keys', 440, 680, 'Menu')
+menu_layers = [layer(''), layer('Menu'), layer('Dialogs')]
+menu_variables = [variable('TrackKey', 'NorthShore'), variable('BestLap', 0), variable('BestDrift', 0), variable('ShownTrack', 'North Shore')]
+menu_title = lambda visible: act('TitleMenu::TitleMenu::' + ('ShowMenu' if visible else 'HideMenu'), 'MainMenu', '')
+track_title = lambda visible: act('TitleMenu::TitleMenu::' + ('ShowMenu' if visible else 'HideMenu'), 'TrackMenu', '')
+is_clicked = lambda menu, name: cond('TitleMenu::TitleMenu::WasButtonClicked', menu, '"%s"' % name, '')
+cover = lambda name: [
+    act('ScalableCapability::ScalableBehavior::SetValue', name, 'Scale', '=',
+        'max(SceneWindowWidth() / 1600, SceneWindowHeight() / 900) * (1.04 + 0.03 * sin(TimeFromStart() / 7))'),
+    act('SetCenter', name, '=', 'SceneWindowWidth() / 2', '=', 'SceneWindowHeight() / 2')]
+menu_events = [
+    comment('The main menu, then the choice of a track. The two menus are objects of the asset store ("Racing UI").'),
+    link('Settings'),
+    event([AT_START], [
+        act('PlayMusicCanal', '', resource('music-menu.m4a', 'audio'), '1', 'yes', '40', '1'),
+        act('TitleMenu::TitleMenu::ClearButtons', 'TrackMenu', ''),
+        *[act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"%s"' % name, '"%s"' % name, '') for name, *_ in TRACKS],
+        act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"Leaderboard"', '"Leaderboard"', ''),
+        act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"Back"', '"Back"', ''),
+        track_title(False),
+        act('SetAnimationName', 'Picture', 'SelectedTrack'),
+        set_string('ShownTrack', 'SelectedTrack'),
+        act('PrioritizeLoadingOfScene', '', 'SelectedTrack'),
+    ]),
+    event([AT_START, is_flag('AreLeaderboardsReady', False)], [
+        act('TitleMenu::TitleMenu::SetButtonVisible', 'TrackMenu', '"Leaderboard"', 'no', '')]),
+    event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [act('Hide', 'Keys')]),
+    group('Main menu', [
+        event([is_clicked('MainMenu', 'Play')], [menu_title(False), track_title(True), act('TitleMenu::TitleMenu::SelectButton', 'TrackMenu', 'SelectedTrack', '')]),
+        event([is_clicked('MainMenu', 'Settings')], [act('SettingsDialog::SettingsDialog::Open', 'SettingsDialog', '')]),
+        event([is_clicked('MainMenu', 'Credits')], [
+            menu_title(False),
+            act('Create', '', 'CreditsDialog', 'SceneWindowWidth() / 2 - %d' % (object_sizes['CreditsDialog'][0] / 2),
+                'SceneWindowHeight() / 2 - %d' % (object_sizes['CreditsDialog'][1] / 2), '"Dialogs"')]),
+        event([cond('Dialogs::InfoDialog::IsClosed', 'CreditsDialog', '')], [act('Delete', 'CreditsDialog', ''), menu_title(True)]),
+    ]),
+    group('Choice of a track', [
+        *[event([cond('TitleMenu::TitleMenu::IsOpen', 'TrackMenu', ''),
+                 cond('BuiltinCommonInstructions::CompareStrings', 'TrackMenu.SelectedButtonId()', '=', '"%s"' % name.lower())], [
+            set_string('SelectedTrack', '"%s"' % name)]) for name, *_ in TRACKS],
+        *[event([is_string('SelectedTrack', '=', '"%s"' % name)], [
+            set_string('TrackKey', '"%s"' % key), set_text('TrackTitle', '"%s"' % name), set_text('TrackInfo', '"%s"' % info)]) for name, key, _, info in TRACKS],
+        *[event([is_clicked('TrackMenu', name)], [set_string('SelectedTrack', '"%s"' % name), act('Scene', '', '"%s"' % name, '')]) for name, *_ in TRACKS],
+        event([is_clicked('TrackMenu', 'Leaderboard')], [], [
+            event([is_string('SelectedTrack', '=', '"%s"' % name)], [act('Leaderboards::DisplayLeaderboard', '', '""', 'yes')]) for name, *_ in TRACKS]),
+        event([is_clicked('TrackMenu', 'Back')], [track_title(False), menu_title(True)]),
+        event([is_key_pressed_now('Escape'), cond('TitleMenu::TitleMenu::IsOpen', 'TrackMenu', '')], [track_title(False), menu_title(True)]),
+    ]),
+    group('Best lap of the selected track', [
+        event([], [
+            set_number('BestLap', '=', '0'), set_number('BestDrift', '=', '0'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"BestLap" + TrackKey', '', 'BestLap'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"BestDrift" + TrackKey', '', 'BestDrift'),
+            set_text('TrackBest', '"No lap yet"')]),
+        event([is_number('BestLap', '>', '0')], [set_text('TrackBest', '"Best lap " + ' + format_time('BestLap') + ' + "    Best drift " + ToString(BestDrift)')]),
+        event([], [act('SetX', name, '=', 'SceneWindowWidth() - 40 - %s.Width()' % name) for name in ('TrackTitle', 'TrackInfo', 'TrackBest')]),
+    ]),
+    group('Background', [
+        comment('The picture of the selected track fades in, covers the screen, and moves slowly.'),
+        event([cond('BuiltinCommonInstructions::CompareStrings', 'ShownTrack', '!=', 'SelectedTrack')], [
+            act('SetAnimationName', 'Picture', 'ShownTrack'), act('SetAnimationName', 'NextPicture', 'SelectedTrack'),
+            act('OpacityCapability::OpacityBehavior::SetValue', 'NextPicture', 'Opacity', '=', '0'), set_string('ShownTrack', 'SelectedTrack')]),
+        event([], [*cover('Picture'), *cover('NextPicture'),
+                   act('OpacityCapability::OpacityBehavior::SetValue', 'NextPicture', 'Opacity', '+', '500 * TimeDelta()')]),
+    ]),
+]

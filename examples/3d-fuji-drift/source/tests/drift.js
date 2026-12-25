@@ -1,6 +1,6 @@
 // Steering with the hand brake makes the car drift, and counter-steering stops the drift.
 harness.setTimeoutMs(100000);
-await harness.goToScene('Race');
+await harness.goToScene('North Shore');
 // Before a wide bend to the left.
 const car = harness.getRuntimeObject('Car');
 const road = harness.getRuntimeObject('Road');
