@@ -4,7 +4,7 @@ PLAYER = 'Car'
 go_to(SHARED)
 
 car_behaviors = [
-    physics('Dynamic', friction=0.25, shapeDimensionA=88, shapeDimensionB=33, shapeDimensionC=14, shapeOffsetZ=3,
+    physics('Dynamic', friction=0.25, shapeDimensionA=88, shapeDimensionB=33, shapeDimensionC=14, shapeOffsetZ=14.8,
             massCenterOffsetZ=-9, massOverride=1450, linearDamping=0.03, angularDamping=0.3),
     {'name': 'PhysicsCar3D', 'type': 'Physics3D::PhysicsCar3D', 'physics3D': 'Physics3D', 'steerAngleMax': 32,
      'beginningSteerSpeed': 60, 'endSteerSpeed': 90, 'steerReturnSpeed': 220, 'corneringForceMax': 1.5,

@@ -4,6 +4,12 @@ await harness.goToScene('North Shore');
 const speed = () => harness.getSceneVariable('Speed').value;
 await harness.stepFrames(60);
 harness.assert(speed() < 5, 'The car waits at the start');
+
+// The wheels of the model are placed for a car whose origin is on the ground.
+const waitingCar = harness.getRuntimeObject('Car');
+const heightAboveRoad =
+  waitingCar.getZ() - harness.getRuntimeObject('Road').PointZ(harness.getSceneVariable('RoadDistance').value);
+harness.assert(Math.abs(heightAboveRoad) < 3, `The wheels are on the road (${heightAboveRoad.toFixed(1)} px above)`);
 harness.setKeyPressed('Up', true);
 await harness.stepFrames(200);
 const speedBefore = speed();
