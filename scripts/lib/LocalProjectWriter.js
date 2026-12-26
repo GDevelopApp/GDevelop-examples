@@ -25,6 +25,7 @@ const serializeToJSON = (gd, serializable, methodName = 'serializeTo') => {
 };
 
 module.exports = {
+  serializeToJSON,
   /**
    * @param {libGDevelop} gd
    * @param {gdProject} project
