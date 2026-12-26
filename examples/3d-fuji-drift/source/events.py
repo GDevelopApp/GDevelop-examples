@@ -499,6 +499,14 @@ race_events = [
 ]
 
 
+def detailed_trees(distances):
+    """How far trees are detailed, by object: on computers, and on phones."""
+    return group('Distance of the detailed trees', [
+        event([is_flag('IsFast', is_fast), ONCE], [
+            act('Terrain3D::ScatteredModels::SetFarModelDistance', name, str(distance[is_fast]), '') for name, distance in distances.items()])
+        for is_fast in (False, True)])
+
+
 def track_events(music, mood):
     return [
         link('Race rules'),
@@ -508,6 +516,7 @@ def track_events(music, mood):
 
 
 north_shore_events = track_events('music-north-shore.m4a', [
+    detailed_trees({'Cedars': (1500, 1000), 'YoungCedars': (1300, 900), 'Maples': (1600, 1000), 'Cherries': (1800, 1500)}),
     group('Darker and mistier in the forest', [
         comment('The road is wet where the forest is dense. ForestShade slowly goes from 0 (open fields) to 1 (forest).'),
         event([], [
@@ -532,6 +541,7 @@ north_shore_events = track_events('music-north-shore.m4a', [
     ]),
 ])
 momiji_pass_events = track_events('music-momiji-pass.m4a', [
+    detailed_trees({name: (1400, 850) for name in ('RedMaples', 'OrangeMaples', 'GoldenMaples', 'Cedars')}),
     group('Mist near the clouds', [
         event([is_flag('IsFast'), ONCE], [act('Clouds3D::SeaOfClouds::SetDetailed', 'Clouds', 'no', '')]),
         event([is_flag('IsFast', False), ONCE], [act('Clouds3D::SeaOfClouds::SetDetailed', 'Clouds', 'yes', '')]),
@@ -554,6 +564,7 @@ TUNNEL_START, TUNNEL_END = neon_data['marks']['tunnel'], neon_data['marks']['por
 KOI_START, KOI_LENGTH = neon_data['marks']['street'], neon_data['marks']['tunnel'] - neon_data['marks']['street']
 is_in_tunnel = [is_true('RoadDistance', '>', str(round(TUNNEL_START))), is_true('RoadDistance', '<', str(round(TUNNEL_END)))]
 neon_bay_events = track_events('music-neon-bay.m4a', [
+    detailed_trees({'Blossoms': (1400, 800), 'NightCedars': (900, 500)}),
     group('Rain, except in the tunnel', [
         event([AT_START], [act('PlaySoundCanal', '', resource('rain.m4a', 'audio'), '2', 'yes', '50', '1')]),
         comment('RainAmount slowly goes from 1 (outside) to 0 (in the tunnel).'),

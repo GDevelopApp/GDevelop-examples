@@ -89,6 +89,101 @@ def recolor(source, name, colors, **options):
     write_glb(name, gltf, binary)
 
 
+def read_accessor(gltf, binary, index):
+    accessor = gltf['accessors'][index]
+    view = gltf['bufferViews'][accessor['bufferView']]
+    kind = {5120: 'i1', 5121: 'u1', 5122: '<i2', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[accessor['componentType']]
+    size = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[accessor['type']]
+    width = np.dtype(kind).itemsize * size
+    stride = view.get('byteStride', width)
+    start = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+    rows = np.stack([np.frombuffer(binary, 'u1', width, start + i * stride) for i in range(accessor['count'])])
+    values = np.frombuffer(rows.tobytes(), kind).reshape(-1, size).astype(float)
+    return values / np.iinfo(kind).max if accessor.get('normalized') else values
+
+
+def draw_far_model(name, cards_model):
+    """The far model of a tree is 3 crossed cards, with pictures of the detailed tree seen from 3 sides.
+
+    They are drawn from the detailed model, to have exactly its colors.
+    """
+    gltf, binary = read_glb(name)
+    cards, cards_binary = read_glb(cards_model)
+    image = cards['images'][0]['bufferView']
+    corners = read_accessor(cards, cards_binary, cards['meshes'][0]['primitives'][0]['attributes']['POSITION'])
+    corners = corners * cards['nodes'][0].get('scale', [1, 1, 1]) + cards['nodes'][0].get('translation', [0, 0, 0])
+    radius, height = np.hypot(corners[:, 0], corners[:, 2]).max(), corners[:, 1].max()
+    zoom, tall = 3, 512
+    old = Image.open(io.BytesIO(cards_binary[cards['bufferViews'][image].get('byteOffset', 0):][:cards['bufferViews'][image]['byteLength']]))
+    wide = old.width // 3
+    picture = np.zeros((tall * zoom, wide * 3 * zoom, 4))
+    depth = np.full(picture.shape[:2], -np.inf)
+    for node in gltf['nodes']:
+        for primitive in gltf['meshes'][node['mesh']]['primitives'] if 'mesh' in node else ():
+            read = lambda key: read_accessor(gltf, binary, primitive['attributes'][key])
+            positions = read('POSITION') * node.get('scale', [1, 1, 1]) + node.get('translation', [0, 0, 0])
+            uvs, shades = read('TEXCOORD_0'), read('COLOR_0')[:, :3]
+            faces = read_accessor(gltf, binary, primitive['indices']).astype(int).reshape(-1, 3)
+            material = gltf['materials'][primitive['material']]
+            texture = gltf['textures'][material['pbrMetallicRoughness']['baseColorTexture']['index']]
+            view = gltf['bufferViews'][gltf['images'][texture['extensions']['EXT_texture_webp']['source']]['bufferView']]
+            pixels = np.asarray(Image.open(io.BytesIO(binary[view.get('byteOffset', 0):][:view['byteLength']])).convert('RGBA')).astype(float) / 255
+            for card in range(3):
+                angle = card * math.pi / 3
+                across = positions[:, 0] * math.cos(angle) - positions[:, 2] * math.sin(angle)
+                x = (across / radius + 1) / 2 * wide * zoom
+                y = (1 - positions[:, 1] / height) * tall * zoom
+                near = positions[:, 0] * math.sin(angle) + positions[:, 2] * math.cos(angle)
+                for face in faces:
+                    fx, fy = x[face], y[face]
+                    area = (fx[1] - fx[0]) * (fy[2] - fy[0]) - (fx[2] - fx[0]) * (fy[1] - fy[0])
+                    if abs(area) < 1e-6:
+                        continue
+                    left, right = max(0, int(fx.min())), min(wide * zoom, int(fx.max()) + 2)
+                    top, bottom = max(0, int(fy.min())), min(tall * zoom, int(fy.max()) + 2)
+                    if left >= right or top >= bottom:
+                        continue
+                    px, py = np.meshgrid(np.arange(left, right) + 0.5, np.arange(top, bottom) + 0.5)
+                    b = ((px - fx[0]) * (fy[2] - fy[0]) - (fx[2] - fx[0]) * (py - fy[0])) / area
+                    c = ((fx[1] - fx[0]) * (py - fy[0]) - (px - fx[0]) * (fy[1] - fy[0])) / area
+                    weights = np.stack([1 - b - c, b, c], -1)
+                    uv = weights @ uvs[face]
+                    color = pixels[(uv[..., 1] % 1 * pixels.shape[0]).astype(int) % pixels.shape[0], (uv[..., 0] % 1 * pixels.shape[1]).astype(int) % pixels.shape[1]]
+                    where = (slice(top, bottom), slice(left + card * wide * zoom, right + card * wide * zoom))
+                    level = weights @ near[face]
+                    visible = (weights >= 0).all(-1) & (color[..., 3] >= material.get('alphaCutoff', 0)) & (level > depth[where])
+                    depth[where][visible] = level[visible]
+                    # Colors of the vertices are linear.
+                    shaded = (color[..., :3] ** 2.2 * (weights @ shades[face])).clip(0, 1) ** (1 / 2.2)
+                    picture[where][visible] = np.dstack([shaded, np.ones(level.shape)])[visible]
+    parts = picture.reshape(tall, zoom, wide * 3, zoom, 4)
+    alpha = parts[..., 3].mean((1, 3))
+    color = parts[..., :3].sum((1, 3)) / np.maximum(parts[..., 3].sum((1, 3)), 1)[..., None]
+    # Colors continue around the shape, so that its edges are not dark from afar.
+    known = alpha > 0.25
+    for _ in range(40):
+        total, count = np.zeros_like(color), np.zeros(known.shape)
+        for axis, move in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            beside = np.roll(known, move, axis)
+            total += np.roll(color, move, axis) * beside[..., None]
+            count += beside
+        new = ~known & (count > 0)
+        color[new] = total[new] / count[new][:, None]
+        known |= new
+    color[~known] = color[alpha > 0.5].mean(0)
+    output = io.BytesIO()
+    Image.fromarray((np.dstack([color, alpha * 1.18]) * 255).clip(0, 255).astype('u1')).save(output, 'WEBP', quality=84, method=6, exact=True)
+    parts = [cards_binary[view.get('byteOffset', 0):][:view['byteLength']] for view in cards['bufferViews']]
+    parts[image] = output.getvalue()
+    binary = b''
+    for view, part in zip(cards['bufferViews'], parts):
+        binary += b'\0' * (-len(binary) % 4)
+        view['byteOffset'], view['byteLength'] = len(binary), len(part)
+        binary += part
+    cards['buffers'] = [{'byteLength': len(binary) + (-len(binary) % 4)}]
+    write_glb(name + '-far', cards, binary)
+
+
 # ---------------------------------------------------------------- the ground, covered with leaves
 def add_leaves(picture, count, light, sizes=(15, 31), find_x=None):
     """Draw maple leaves and their shadows on a picture repeating without seams."""
@@ -484,7 +579,7 @@ if __name__ == '__main__':
         if source == 'cherry':
             source = 'maple'
         recolor(source, name, colors)
-        recolor(source + '-far', name + '-far', colors)
+        draw_far_model(name, source + '-far')
     recolor('bushes', 'bushes-red', CRIMSON)
     recolor('shrubs', 'shrubs-orange', ORANGE)
     recolor('ferns', 'ferns-russet', RUSSET, gain=1.1)
