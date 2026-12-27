@@ -10,7 +10,8 @@
  *   --gdevelop-root-path=...    A GDevelop repository, with `npm install` done
  *                               in newIDE/app (for libGD.js and the runtime).
  *   --extensions-path=...       Folder searched for the extension files.
- *   --extensions=A,B            Only update these extensions.
+ *   --extensions=A,B            Only update these extensions, and the ones they
+ *                               require in a more recent version.
  *   --projects=a.json,b.json    Only update these project files.
  *   --include-breaking-changes  Also do the updates with breaking changes,
  *                               which the editor asks to confirm.
@@ -26,7 +27,7 @@ const args = require('minimist')(process.argv.slice(2));
 const { loadGDevelopCoreAndExtensions } = require('./lib/GDevelopCoreLoader');
 const { listExampleProjectFiles } = require('./lib/GameplayTestsProjectFinder');
 const {
-  findExtensionUpdates,
+  chooseExtensionUpdates,
   updateExtensionsInProjectText,
 } = require('./lib/ExtensionsUpdater');
 
@@ -168,11 +169,6 @@ const makeSummary = (
   const availableExtensions = readExtensions(
     path.resolve(args['extensions-path'])
   );
-  if (onlyExtensionNames.length > 0) {
-    for (const name of [...availableExtensions.keys()]) {
-      if (!onlyExtensionNames.includes(name)) availableExtensions.delete(name);
-    }
-  }
 
   /** @type {ProjectUpdate[]} */
   const projectUpdates = [];
@@ -186,20 +182,15 @@ const makeSummary = (
     const project = JSON.parse(
       fs.readFileSync(path.join(repositoryPath, projectFile), 'utf8')
     );
-    const { extensionUpdates, warnings } = findExtensionUpdates(
-      project.eventsFunctionsExtensions || [],
-      availableExtensions
-    );
+    const { updatesToDo, breakingUpdates, warnings } = chooseExtensionUpdates({
+      embeddedExtensions: project.eventsFunctionsExtensions || [],
+      availableExtensions,
+      wantedExtensionNames: onlyExtensionNames,
+      includeBreakingChanges,
+    });
     for (const warning of warnings)
       console.warn(`⚠️ ${projectFile}: ${warning}`);
 
-    const updatesToDo = extensionUpdates.filter(
-      ({ breakingChanges }) =>
-        includeBreakingChanges || breakingChanges.length === 0
-    );
-    const breakingUpdates = extensionUpdates.filter(
-      (extensionUpdate) => !updatesToDo.includes(extensionUpdate)
-    );
     if (updatesToDo.length > 0) {
       projectUpdates.push({ projectFile, extensionUpdates: updatesToDo });
       console.info(

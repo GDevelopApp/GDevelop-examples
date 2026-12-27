@@ -354,7 +354,8 @@ containers used is the `all-gameplay-tests-parallelism` pipeline parameter.
 examples to their latest version in
 [GDevelop-extensions](https://github.com/GDevelopApp/GDevelop-extensions),
 imported like the editor does. Only the updated extensions change in the
-project files. Updates with breaking changes (marked in the changelog of the
+project files. With `--extensions`, the extensions required in a more recent
+version by the updated ones are updated too. Updates with breaking changes (marked in the changelog of the
 extension) are listed but not done, unless `--include-breaking-changes` is
 passed.
 
@@ -368,8 +369,8 @@ node scripts/update-extensions.js --gdevelop-root-path=../GDevelop \
 ```
 
 The "Update extensions in examples" GitHub workflow runs it every week for
-the extensions listed in its `UPDATED_EXTENSIONS` (for now, `Terrain3D` and `MousePointerLock`),
-and can be run by hand for other extensions. It opens (or updates) a Pull Request,
+the extensions listed in its `UPDATED_EXTENSIONS`, and can be run by hand for
+other extensions. It opens (or updates) a Pull Request,
 on which the gameplay tests of the changed games run.
 
 ### Rendering screenshots

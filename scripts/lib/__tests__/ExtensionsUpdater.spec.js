@@ -1,5 +1,6 @@
 // @ts-check
 const {
+  chooseExtensionUpdates,
   findExtensionUpdates,
   replaceExtensionsInProjectText,
 } = require('../ExtensionsUpdater');
@@ -93,6 +94,137 @@ describe('findExtensionUpdates', () => {
 
     expect(extensionUpdates).toEqual([]);
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('chooseExtensionUpdates', () => {
+  /** @type {Array<[string, string]>} */
+  const noRequirement = [];
+  /**
+   * @param {string} name
+   * @param {string} version
+   * @param {Array<[string, string]>} requirements
+   * @param {string} [breaking] What breaks in this version.
+   */
+  const createFakeAvailableExtension = (
+    name,
+    version,
+    requirements,
+    breaking
+  ) => ({
+    ...createFakeExtension(name, version),
+    requiredExtensions: requirements.map(
+      ([extensionName, extensionVersion]) => ({
+        extensionName,
+        extensionVersion,
+      })
+    ),
+    changelog: breaking ? [{ version, breaking }] : [],
+  });
+  /**
+   * @param {Array<[string, string]>} embeddedVersions
+   * @param {Array<ReturnType<typeof createFakeAvailableExtension>>} availableExtensions
+   * @param {string[]} wantedExtensionNames
+   */
+  const chooseUpdates = (
+    embeddedVersions,
+    availableExtensions,
+    wantedExtensionNames
+  ) => {
+    const { updatesToDo, breakingUpdates, warnings } = chooseExtensionUpdates({
+      embeddedExtensions: embeddedVersions.map(([name, version]) =>
+        createFakeExtension(name, version)
+      ),
+      availableExtensions: new Map(
+        availableExtensions.map((extension) => [extension.name, extension])
+      ),
+      wantedExtensionNames,
+      includeBreakingChanges: false,
+    });
+    return {
+      updatedNames: updatesToDo.map(({ name }) => name),
+      breakingNames: breakingUpdates.map(({ name }) => name),
+      warnings,
+    };
+  };
+
+  it('only updates the wanted extensions, or all of them', () => {
+    const embeddedVersions = /** @type {Array<[string, string]>} */ ([
+      ['Shop', '1.0.0'],
+      ['Button', '2.0.0'],
+    ]);
+    const availableExtensions = [
+      createFakeAvailableExtension('Shop', '1.1.0', [['Button', '2.0.0']]),
+      createFakeAvailableExtension('Button', '2.1.0', noRequirement),
+    ];
+
+    expect(
+      chooseUpdates(embeddedVersions, availableExtensions, ['Shop'])
+        .updatedNames
+    ).toEqual(['Shop']);
+    expect(
+      chooseUpdates(embeddedVersions, availableExtensions, []).updatedNames
+    ).toEqual(['Shop', 'Button']);
+  });
+
+  it('also updates the extensions required in a more recent version', () => {
+    expect(
+      chooseUpdates(
+        [
+          ['Mask', '2.1.0'],
+          ['Shop', '1.0.0'],
+          ['Button', '2.0.0'],
+          ['Unrelated', '1.0.0'],
+        ],
+        [
+          createFakeAvailableExtension('Shop', '1.1.0', [['Button', '2.1.0']]),
+          createFakeAvailableExtension('Button', '2.2.0', [['Mask', '2.2.0']]),
+          createFakeAvailableExtension('Mask', '2.2.0', noRequirement),
+          createFakeAvailableExtension('Unrelated', '1.1.0', noRequirement),
+        ],
+        ['Shop']
+      )
+    ).toEqual({
+      updatedNames: ['Shop', 'Button', 'Mask'],
+      breakingNames: [],
+      warnings: [],
+    });
+  });
+
+  it('does not update an extension requiring an update with breaking changes', () => {
+    expect(
+      chooseUpdates(
+        [
+          ['Shop', '1.0.0'],
+          ['Button', '2.0.0'],
+        ],
+        [
+          createFakeAvailableExtension('Shop', '1.1.0', [['Button', '3.0.0']]),
+          createFakeAvailableExtension(
+            'Button',
+            '3.0.0',
+            noRequirement,
+            'Renamed actions'
+          ),
+        ],
+        ['Shop']
+      )
+    ).toEqual({ updatedNames: [], breakingNames: ['Button'], warnings: [] });
+  });
+
+  it('does not update an extension requiring one missing from the project', () => {
+    const { updatedNames, warnings } = chooseUpdates(
+      [['Shop', '1.0.0']],
+      [
+        createFakeAvailableExtension('Shop', '1.1.0', [['Button', '2.0.0']]),
+        createFakeAvailableExtension('Button', '2.0.0', noRequirement),
+      ],
+      ['Shop']
+    );
+    expect(updatedNames).toEqual([]);
+    expect(warnings).toEqual([
+      'Shop is not updated: it requires Button 2.0.0, to add in the editor.',
+    ]);
   });
 });
 
