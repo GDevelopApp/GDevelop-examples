@@ -66,7 +66,7 @@ for name, model, far_model, size, density, tint, distance, far_distance, wind in
         'Model': resource(model + '.glb', 'model3D'), 'ModelUpAxis': 'Y', 'ModelAnchor': 'ModelOrigin', 'ScaleFactor': SCALE * size / 100, 'Size': 0,
         'MinScale': 0.7, 'MaxScale': 1.2, 'RandomRotation': True, 'RandomTint': tint, 'Density': density, 'Seed': 2 + len(name), 'Coverage': 'Painted',
         'GroundLayer': '0', 'MaxSlope': 60, 'ClearedObjects': 'Road', 'ClearedMargin': 40, 'MinGroundZ': 0, 'MaxGroundZ': 100000, 'TrunkCollisions': False,
-        'TrunkDiameter': 16, 'DrawDistance': distance, 'FarModel': resource(far_model + '.glb', 'model3D') if far_model else '', 'FarModelDistance': far_distance,
+        'TrunkDiameter': 16, 'DrawDistance': distance, 'FadeLength': 600, 'ThinningLength': round(distance * 0.4), 'FarModel': resource(far_model + '.glb', 'model3D') if far_model else '', 'FarModelDistance': far_distance,
         'WindStrength': wind, 'LeafTranslucency': 0, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': neon_data['scatter'][name]})
     place(name, 0, 0, 0, size=(data['size'], data['size'], 200))
 

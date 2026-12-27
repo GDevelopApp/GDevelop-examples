@@ -120,7 +120,7 @@ for (name, model, far_model, size, smallest, largest, density, tint, distance, f
         'ScaleFactor': SCALE * size / 100, 'Size': 0, 'MinScale': smallest, 'MaxScale': largest, 'RandomRotation': True,
         'RandomTint': tint, 'Density': density, 'Seed': 1 + len(name), 'Coverage': 'Painted', 'GroundLayer': '0', 'MaxSlope': 60 if wind else 90,
         'ClearedObjects': cleared, 'ClearedMargin': 34 if is_tree else 8, 'MinGroundZ': -400, 'MaxGroundZ': 100000,
-        'TrunkCollisions': is_tree and is_near, 'TrunkDiameter': 16, 'DrawDistance': distance,
+        'TrunkCollisions': is_tree and is_near, 'TrunkDiameter': 16, 'DrawDistance': distance, 'FadeLength': 600, 'ThinningLength': round(distance * 0.4),
         'FarModel': resource(far_model + '.glb', 'model3D') if is_near else '', 'FarModelDistance': far_distance,
         'WindStrength': wind, 'LeafTranslucency': 0.7 if wind else 0, 'CastShadow': shadow, 'ReceiveShadow': True, 'Edits': '',
         'PaintData': pass_data['scatter'][pass_masks.get(name, name)]},
@@ -129,7 +129,7 @@ for (name, model, far_model, size, smallest, largest, density, tint, distance, f
 add_custom('Plants', 'Grass', 'Terrain3D::TerrainGrass', {
     'Density': 110, 'BladeHeight': 11, 'BladeWidth': 1.5, 'BaseColor': '92;66;28', 'TipColor': '226;186;104', 'LeafTranslucency': 0.8, 'Seed': 1,
     'GroundLayer': '1', 'MaxSlope': 60, 'ClearedObjects': cleared, 'ClearedMargin': -6, 'WindStrength': 1, 'WindSpeed': 2.4, 'BendingObject': 'Car',
-    'FadeDistance': 1100})
+    'FadeDistance': 1100, 'ThinningLength': 550})
 place('Grass', 0, 0, 0, size=(SIZE, SIZE, 200))
 
 # ---------------------------------------------------------------- leaves in the wind, around the car
