@@ -15,6 +15,7 @@ const { loadSerializedProject } = require('./LocalProjectOpener');
  * @property {string} name
  * @property {string} version
  * @property {Array<{ version: string, breaking?: string | string[] }>} [changelog]
+ * @property {Array<{ extensionName: string, extensionVersion: string }>} [requiredExtensions]
  */
 
 /**
@@ -114,6 +115,98 @@ const findExtensionUpdates = (embeddedExtensions, availableExtensions) => {
     }
   }
   return { extensionUpdates, warnings };
+};
+
+/**
+ * Choose the updates to do in a project: the ones of the wanted extensions,
+ * and the ones of the extensions they require in a more recent version than
+ * the one of the project.
+ * @param {Object} options
+ * @param {Array<ExtensionData>} options.embeddedExtensions The extensions of
+ * the project.
+ * @param {Map<string, ExtensionData>} options.availableExtensions By name.
+ * @param {string[]} options.wantedExtensionNames All the extensions if empty.
+ * @param {boolean} options.includeBreakingChanges
+ * @returns {{ updatesToDo: ExtensionUpdate[], breakingUpdates: ExtensionUpdate[], warnings: string[] }}
+ * `breakingUpdates` are not done, nor the updates requiring them.
+ */
+const chooseExtensionUpdates = ({
+  embeddedExtensions,
+  availableExtensions,
+  wantedExtensionNames,
+  includeBreakingChanges,
+}) => {
+  const { extensionUpdates, warnings } = findExtensionUpdates(
+    embeddedExtensions,
+    availableExtensions
+  );
+  const embeddedVersions = new Map(
+    embeddedExtensions.map(({ name, version }) => [name, version])
+  );
+  const updatesByName = new Map(
+    extensionUpdates.map((extensionUpdate) => [
+      extensionUpdate.name,
+      extensionUpdate,
+    ])
+  );
+  /** @type {Set<ExtensionUpdate>} */
+  const updatesToDo = new Set();
+  /** @type {Set<ExtensionUpdate>} */
+  const breakingUpdates = new Set();
+
+  for (const wantedUpdate of extensionUpdates) {
+    if (
+      wantedExtensionNames.length > 0 &&
+      !wantedExtensionNames.includes(wantedUpdate.name)
+    )
+      continue;
+
+    // A set can grow while it's iterated: this follows the requirements of the
+    // required extensions too.
+    const updatesToDoTogether = new Set([wantedUpdate]);
+    /** @type {string[]} */
+    const missingRequirements = [];
+    for (const { name } of updatesToDoTogether) {
+      const extension = availableExtensions.get(name);
+      for (const { extensionName, extensionVersion } of (extension &&
+        extension.requiredExtensions) ||
+        []) {
+        const embeddedVersion = embeddedVersions.get(extensionName);
+        if (
+          embeddedVersion !== undefined &&
+          isVersionNewer(extensionVersion, embeddedVersion) === false
+        )
+          continue;
+        const requiredUpdate = updatesByName.get(extensionName);
+        if (requiredUpdate) updatesToDoTogether.add(requiredUpdate);
+        else missingRequirements.push(`${extensionName} ${extensionVersion}`);
+      }
+    }
+
+    if (missingRequirements.length > 0) {
+      warnings.push(
+        `${
+          wantedUpdate.name
+        } is not updated: it requires ${missingRequirements.join(
+          ', '
+        )}, to add in the editor.`
+      );
+      continue;
+    }
+    const breakingUpdatesTogether = [...updatesToDoTogether].filter(
+      ({ breakingChanges }) => breakingChanges.length > 0
+    );
+    if (!includeBreakingChanges && breakingUpdatesTogether.length > 0) {
+      breakingUpdatesTogether.forEach((update) => breakingUpdates.add(update));
+      continue;
+    }
+    updatesToDoTogether.forEach((update) => updatesToDo.add(update));
+  }
+  return {
+    updatesToDo: [...updatesToDo],
+    breakingUpdates: [...breakingUpdates],
+    warnings,
+  };
 };
 
 /**
@@ -327,6 +420,7 @@ const updateExtensionsInProjectText = (gd, projectText, newExtensions) => {
 };
 
 module.exports = {
+  chooseExtensionUpdates,
   isVersionNewer,
   findExtensionUpdates,
   replaceExtensionsInProjectText,

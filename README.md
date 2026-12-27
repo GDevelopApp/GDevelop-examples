@@ -354,7 +354,8 @@ containers used is the `all-gameplay-tests-parallelism` pipeline parameter.
 examples to their latest version in
 [GDevelop-extensions](https://github.com/GDevelopApp/GDevelop-extensions),
 imported like the editor does. Only the updated extensions change in the
-project files. Updates with breaking changes (marked in the changelog of the
+project files. With `--extensions`, the extensions required in a more recent
+version by the updated ones are updated too. Updates with breaking changes (marked in the changelog of the
 extension) are listed but not done, unless `--include-breaking-changes` is
 passed.
 
