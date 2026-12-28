@@ -208,12 +208,14 @@ show('NitroButton', 1186, 430, 'TouchControls', size=(100, 100))
 
 # ---------------------------------------------------------------- menus and dialogs, from the asset store
 add_store_object('Dialogs', 'PauseDialog', 'Racing Pause Dialog', {
-    'OtherButtons': 'Settings', 'MainMenuScene': MENU.name}, [MIDDLE])
+    'OtherButtons': 'Weekly ranking,All-time ranking,Settings', 'MainMenuScene': MENU.name}, [MIDDLE])
 # Each track has its own dialog, as the leaderboard is chosen in the properties of the object.
-for track in TRACK_PLACES:
+# The identifiers are written as they are (not in variables): GDevelop replaces them when somebody opens a copy of the game.
+leaderboards = json.load(open(os.path.join(HERE, 'data', 'leaderboards.json')))
+for track, track_key in zip(TRACK_PLACES, ('NorthShore', 'MomijiPass', 'NeonBay')):
     go_to(track)
     add_store_object('Dialogs', 'BestTimeDialog', 'Racing Leaderboard Dialog', {
-        'LeaderboardId': '', 'Format': 'MM:SS.ms', 'ScoreLabelText': 'Best lap: '}, [MIDDLE], variant_name='Racing Best Lap Dialog', removed=('BestScoreLabel',),
+        'LeaderboardId': leaderboards[track_key]['AllTime'], 'Format': 'MM:SS.ms', 'ScoreLabelText': 'Best lap: '}, [MIDDLE], variant_name='Racing Best Lap Dialog', removed=('BestScoreLabel',),
         labels={'RetryTextButton': 'Close'})
 go_to(SHARED)
 add_store_object('Dialogs', 'SettingsDialog', 'Racing Compact Settings Dialog', {'StorageName': 'FujiDriftSettings'}, [MIDDLE])
@@ -224,7 +226,6 @@ interface_layers = [layer('Interface'), layer('TouchControls'), layer('Dialogs')
 # ---------------------------------------------------------------- shared by the menu and the tracks
 
 global_variables = [
-    variable('AreLeaderboardsReady', False),
     variable('SelectedTrack', 'North Shore'),
 ]
 
@@ -260,7 +261,7 @@ def race_variables(name, key, *more, distant_shadows=14000, is_city=False):
         variable('TrackName', name), variable('TrackKey', key),
         variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
         variable('Wetness', 0), variable('DustAmount', 0), variable('ForestShade', 0), variable('Nitro', 2), variable('IsNitroUsed', False),
-        variable('IsLapValid', False), variable('BestLap', 0), variable('IsNewBestLap', False), variable('BestDrift', 0), variable('DriftPoints', 0),
+        variable('IsLapValid', False), variable('BestLap', 0), variable('IsNewBestLap', False), variable('BestLapOfWeek', 0), variable('Week', 0), variable('IsNewBestLapOfWeek', False), variable('IsLapSending', False), variable('BestDrift', 0), variable('DriftPoints', 0),
         variable('FieldOfView', 64), variable('MustGoBackToRoad', False), variable('RoadSide', 0), variable('OffRoad', False), variable('IsCity', 1 if is_city else 0), variable('IsFast', False),
         {'name': 'RecordedLap', 'type': 'structure', 'children': lap}, {'name': 'GhostLap', 'type': 'structure', 'children': copy.deepcopy(lap)},
         variable('GhostJson', ''), variable('GhostFrame', 0),
@@ -301,6 +302,8 @@ def fast_graphics(is_fast):
     ]
 
 
+# The number of the week since 1970. The first day of 1970 was a Thursday.
+THIS_WEEK = 'floor((Time("timestamp") / 86400000 + 3) / 7)'
 race_events = [
     comment('The rules of the race, for all the tracks: the scene of a track has a link to these events.\n'
             'Drive a lap as fast as you can, and drift: steer and tap the hand brake (Space), then counter-steer.\n\n'
@@ -311,6 +314,8 @@ race_events = [
             act('BuiltinExternalLayouts::CreateObjectsFromExternalLayout', '', '"Race interface"', '0', '0', '0'),
             act('ReadNumberFromStorage', '"FujiDrift"', '"BestLap" + TrackKey', '', 'BestLap'),
             act('ReadNumberFromStorage', '"FujiDrift"', '"BestDrift" + TrackKey', '', 'BestDrift'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"BestLapOfWeek" + TrackKey', '', 'BestLapOfWeek'),
+            act('ReadNumberFromStorage', '"FujiDrift"', '"Week" + TrackKey', '', 'Week'),
             act('ReadStringFromStorage', '"FujiDrift"', '"Ghost" + TrackKey', '', 'GhostJson'),
             act('ResetTimer', '', '"Lap"'),
             act('ResetTimer', '', '"GhostRecord"'),
@@ -420,6 +425,14 @@ race_events = [
                     act('EcrireFichierExp', '"FujiDrift"', '"BestLap" + TrackKey', 'BestLap'),
                     act('EcrireFichierTxt', '"FujiDrift"', '"Ghost" + TrackKey', 'GhostJson'),
                 ]),
+                comment('The best lap of the week can be sent to the leaderboards. Weeks start on Monday at 00:00 UTC, like the reset of the leaderboards.'),
+                event([is_number('Week', '!=', THIS_WEEK)], [set_number('Week', '=', THIS_WEEK), set_number('BestLapOfWeek', '=', '0')]),
+                event([any_of(is_number('BestLapOfWeek', '=', '0'), cond('CompareTimer', '', '"Lap"', '<', 'BestLapOfWeek'))], [
+                    set_number('BestLapOfWeek', '=', 'TimerElapsedTime("Lap")'),
+                    set_flag('IsNewBestLapOfWeek', True),
+                    act('EcrireFichierExp', '"FujiDrift"', '"BestLapOfWeek" + TrackKey', 'BestLapOfWeek'),
+                    act('EcrireFichierExp', '"FujiDrift"', '"Week" + TrackKey', 'Week'),
+                ]),
             ]),
             event([], [set_flag('IsLapValid', False), act('ResetTimer', '', '"Lap"'), act('ResetTimer', '', '"GhostRecord"'),
                        *[act('ClearVariableChildren', 'RecordedLap.' + part) for part in GHOST_PARTS]]),
@@ -485,19 +498,33 @@ race_events = [
         event([cond('PauseMenu::PauseDialog::IsOpen', 'PauseDialog', '')], [act('CarEffects3D::EngineSound::SetVolume', 'Car', 'EngineSound', '0', '')]),
     ]),
     group('Leaderboards', [
-        comment('A new best lap can be sent from the pause dialog. To use leaderboards: create one by track (sorted from the lowest score, as they are times), '
-                'choose it in the properties of the object "BestTimeDialog" of the scene of the track and in the actions of the menu, '
-                'then set the global variable "AreLeaderboardsReady" to true.'),
-        event([is_flag('IsNewBestLap'), is_flag('AreLeaderboardsReady'), ONCE], [
-            act('PauseMenu::PauseDialog::SetButtons', 'PauseDialog', '"Resume"', '"Restart"', '"Send best lap,Settings"', '"Main menu"', '')]),
+        comment('Each track has two leaderboards: the best laps of all time, and the ones of the week (emptied every Monday by its reset schedule). '
+                'The best lap of the week is sent to both from the pause dialog: a player only appears once, with their best lap.'),
+        event([is_flag('IsNewBestLapOfWeek'), ONCE], [
+            act('PauseMenu::PauseDialog::SetButtons', 'PauseDialog', '"Resume"', '"Restart"', '"Send best lap,Weekly ranking,All-time ranking,Settings"', '"Main menu"', '')]),
         event([cond('PauseMenu::PauseDialog::IsButtonClicked', 'PauseDialog', '"Send best lap"', '')], [
             act('Create', '', 'BestTimeDialog', 'SceneWindowWidth() / 2 - 300', 'SceneWindowHeight() / 2 - 220', '"Dialogs"'),
             act('ChangePlan', 'BestTimeDialog', '=', '150'),
             act('LeaderboardDialog::LeaderboardDialog::SetTitle', 'BestTimeDialog', '=', 'TrackName', ''),
-            act('LeaderboardDialog::LeaderboardDialog::SetScore', 'BestTimeDialog', '=', 'round(BestLap * 1000) / 1000', ''),
+            act('LeaderboardDialog::LeaderboardDialog::SetScore', 'BestTimeDialog', '=', 'round(BestLapOfWeek * 1000) / 1000', ''),
         ]),
-        event([any_of(cond('LeaderboardDialog::LeaderboardDialog::IsScoreSubmitted', 'BestTimeDialog', ''),
-                      cond('LeaderboardDialog::LeaderboardDialog::IsRestartClicked', 'BestTimeDialog', ''))], [act('Delete', 'BestTimeDialog', '')]),
+        comment('The dialog sends the lap to the all-time leaderboard, then shows it. Once it is received, the lap is also sent to the leaderboard of the week.'),
+        event([cond('Leaderboards::IsSaving', 'BestTimeDialog.LeaderboardId()')], [set_flag('IsLapSending', True)]),
+        event([is_flag('IsLapSending'), cond('Leaderboards::HasLastSaveErrored', 'BestTimeDialog.LeaderboardId()')], [set_flag('IsLapSending', False)]),
+        event([is_flag('IsLapSending'), cond('Leaderboards::HasLastSaveSucceeded', 'BestTimeDialog.LeaderboardId()')], [set_flag('IsLapSending', False)], [
+            event([is_string('TrackKey', '=', '"%s"' % key)], [], [
+                event([cond('PlayerAuthentication::IsPlayerAuthenticated')], [act('Leaderboards::SaveConnectedPlayerScore', '', '"%s"' % ids['Week'], 'BestTimeDialog.Score()')]),
+                event([cond('PlayerAuthentication::IsPlayerAuthenticated', inverted=True)], [
+                    act('Leaderboards::SavePlayerScore', '', '"%s"' % ids['Week'], 'BestTimeDialog.Score()', 'BestTimeDialog.PlayerName()')]),
+            ]) for key, ids in leaderboards.items()]),
+        event([cond('LeaderboardDialog::LeaderboardDialog::IsScoreSubmitted', 'BestTimeDialog', '')], [
+            act('Delete', 'BestTimeDialog', ''),
+            act('PauseMenu::PauseDialog::SetButtons', 'PauseDialog', '"Resume"', '"Restart"', '"Weekly ranking,All-time ranking,Settings"', '"Main menu"', ''),
+            set_flag('IsNewBestLapOfWeek', False)]),
+        event([cond('LeaderboardDialog::LeaderboardDialog::IsRestartClicked', 'BestTimeDialog', '')], [act('Delete', 'BestTimeDialog', '')]),
+        *[event([cond('PauseMenu::PauseDialog::IsButtonClicked', 'PauseDialog', '"%s"' % button, '')], [], [
+            event([is_string('TrackKey', '=', '"%s"' % key)], [act('Leaderboards::DisplayLeaderboard', '', '"%s"' % ids[kind], 'yes')]) for key, ids in leaderboards.items()])
+          for button, kind in (('Weekly ranking', 'Week'), ('All-time ranking', 'AllTime'))],
     ]),
 ]
 
@@ -640,7 +667,7 @@ add_store_object('Menus', 'MainMenu', 'Racing Side Title Menu', {
     'CreditsText': 'Credits', 'QuitText': '', 'FooterText': 'Press Enter or A'}, [LEFT_MIDDLE])
 add_store_object('Menus', 'TrackMenu', 'Racing Side Title Menu', {
     'TitleText': 'Choose', 'SubtitleText': 'a road', 'PlayText': '', 'ContinueText': '', 'ExtraButtons': '', 'SettingsText': '', 'CreditsText': '', 'QuitText': '',
-    'FooterText': 'Best laps are saved on this device', 'ShouldShowOnCreation': False}, [LEFT_MIDDLE])
+    'FooterText': 'Send your best lap from the pause menu', 'ShouldShowOnCreation': False}, [LEFT_MIDDLE])
 add_store_object('Dialogs', 'CreditsDialog', 'Racing Info Dialog', {
     'TitleText': 'Credits', 'ButtonLabel': 'OK', 'MessageText': 'Adapted from and inspired by\nFuji Drift, by Diffusion Studio\n(MIT License)'}, [MIDDLE])
 text('Infos', 'TrackTitle', 'North Shore', 54, behaviors=[BOTTOM_RIGHT], align='right')
@@ -650,7 +677,7 @@ text('Infos', 'Keys', 'Drive  Arrows or WASD      Drift  Space      Nitro  Shift
 show('Picture', 640, 360, '', size=(1280, 720), z_order=1)
 show('NextPicture', 640, 360, '', size=(1280, 720), z_order=2, opacity=0)
 show('MainMenu', 48, 118, 'Menu')
-show('TrackMenu', 48, 118, 'Menu')
+show('TrackMenu', 48, 172, 'Menu')
 show('TrackTitle', 900, 520, 'Menu')
 show('TrackInfo', 900, 588, 'Menu')
 show('TrackBest', 900, 622, 'Menu')
@@ -671,15 +698,14 @@ menu_events = [
         act('PlayMusicCanal', '', resource('music-menu.m4a', 'audio'), '1', 'yes', '40', '1'),
         act('TitleMenu::TitleMenu::ClearButtons', 'TrackMenu', ''),
         *[act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"%s"' % name, '"%s"' % name, '') for name, *_ in TRACKS],
-        act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"Leaderboard"', '"Leaderboard"', ''),
+        act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"Week"', '"Weekly ranking"', ''),
+        act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"AllTime"', '"All-time ranking"', ''),
         act('TitleMenu::TitleMenu::AddButton', 'TrackMenu', '"Back"', '"Back"', ''),
         track_title(False),
         act('SetAnimationName', 'Picture', 'SelectedTrack'),
         set_string('ShownTrack', 'SelectedTrack'),
         act('PrioritizeLoadingOfScene', '', 'SelectedTrack'),
     ]),
-    event([AT_START, is_flag('AreLeaderboardsReady', False)], [
-        act('TitleMenu::TitleMenu::SetButtonVisible', 'TrackMenu', '"Leaderboard"', 'no', '')]),
     event([AT_START, cond('SystemInfo::HasTouchScreen', '')], [act('Hide', 'Keys')]),
     group('Main menu', [
         event([is_clicked('MainMenu', 'Play')], [menu_title(False), track_title(True), act('TitleMenu::TitleMenu::SelectButton', 'TrackMenu', 'SelectedTrack', '')]),
@@ -697,8 +723,10 @@ menu_events = [
         *[event([is_string('SelectedTrack', '=', '"%s"' % name)], [
             set_string('TrackKey', '"%s"' % key), set_text('TrackTitle', '"%s"' % name), set_text('TrackInfo', '"%s"' % info)]) for name, key, _, info in TRACKS],
         *[event([is_clicked('TrackMenu', name)], [set_string('SelectedTrack', '"%s"' % name), act('Scene', '', '"%s"' % name, '')]) for name, *_ in TRACKS],
-        event([is_clicked('TrackMenu', 'Leaderboard')], [], [
-            event([is_string('SelectedTrack', '=', '"%s"' % name)], [act('Leaderboards::DisplayLeaderboard', '', '""', 'yes')]) for name, *_ in TRACKS]),
+        comment('The leaderboards of the selected track.'),
+        *[event([is_clicked('TrackMenu', kind)], [], [
+            event([is_string('TrackKey', '=', '"%s"' % key)], [act('Leaderboards::DisplayLeaderboard', '', '"%s"' % ids[kind], 'yes')]) for key, ids in leaderboards.items()])
+          for kind in ('Week', 'AllTime')],
         event([is_clicked('TrackMenu', 'Back')], [track_title(False), menu_title(True)]),
         event([is_key_pressed_now('Escape'), cond('TitleMenu::TitleMenu::IsOpen', 'TrackMenu', '')], [track_title(False), menu_title(True)]),
     ]),
