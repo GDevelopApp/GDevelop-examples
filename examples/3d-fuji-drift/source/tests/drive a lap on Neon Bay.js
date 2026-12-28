@@ -29,17 +29,20 @@ const drive = () => {
 let framesDriven = 0;
 let framesOffRoad = 0;
 let leastRain = 1;
+let leastPaved = 1;
 const isLapDone = await harness.stepUntil(() => harness.getSceneVariable('BestLap').value > 0 && framesDriven > 1200, {
   maxFrames: 14000,
   onFrame: ({ frame }) => {
     framesDriven = frame;
     if (frame % 3 === 0) drive();
-    if (harness.getSceneVariable('RoadSide').value > 125) framesOffRoad++;
+    if (harness.getSceneVariable('OffRoad').value) framesOffRoad++;
+    if (frame > 5) leastPaved = Math.min(leastPaved, harness.getSceneVariable('Paved').value);
     leastRain = Math.min(leastRain, harness.getSceneVariable('RainAmount').value);
   },
 });
 await harness.takeScreenshot('end of the lap');
 harness.assert(isLapDone, `The lap is done (${Math.round(harness.getSceneVariable('BestLap').value)} s)`);
 harness.assert(framesOffRoad < 60, `The car stays on the road (${framesOffRoad} frames off the road)`);
+harness.assert(leastPaved === 1, 'There is no dust in the city: the road is paved everywhere');
 harness.assert(leastRain === 0, 'The rain stops in the tunnel');
 harness.assert(harness.getSceneVariable('RainAmount').value === 1, 'It rains again after the tunnel');

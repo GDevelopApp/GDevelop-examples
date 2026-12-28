@@ -1,15 +1,17 @@
-# The models of Neon Bay, and its map. Run by make_neon.py.
+# The city of Neon Bay, and its map. Run by make_neon.py.
+# What follows the road or the shore (the quay, the bridge, the tunnel) is drawn at its place in the scene.
+# Everything else is a list of objects, placed one by one: they can then be moved in the scene editor.
 
 sign_picture, sign_places = sign_atlas()
-MATERIALS = {'plain': PLAIN, 'neon': NEON, 'signs': {'image': encoded(sign_picture.point(lambda v: v * 0.2), 60), 'light': encoded(sign_picture, 86), 'strength': 1.35, 'rough': 0.4},
-             'containers': {'image': container_pictures(), 'rough': 0.55}}
-for kind, strength in (('office', 0.95), ('flats', 0.95), ('glass', 1.15), ('machiya', 1.4)):
+MATERIALS = {'plain': PLAIN, 'neon': NEON, 'signs': {'image': encoded(sign_picture.point(lambda v: v * 0.2), 60), 'light': encoded(sign_picture, 86), 'strength': 1.35, 'rough': 0.4}}
+for kind, strength in (('office', 0.95), ('flats', 0.95), ('glass', 1.15)):
     wall, light = facade(kind)
     MATERIALS[kind] = {'image': wall, 'light': light, 'strength': strength, 'rough': 0.45 if kind == 'glass' else 0.8}
 wall, light = shop_windows()
 MATERIALS['shops'] = {'image': wall, 'light': light, 'strength': 1.05, 'rough': 0.5}
-city = Model()
-TILE = 25.6  # Meters covered by the picture of a facade.
+exec(compile(open(os.path.join(HERE, 'make_neon_kit.py')).read(), 'make_neon_kit.py', 'exec'))
+TILE = 25.6  # Meters covered by the picture of a facade of the skyline.
+city, fixed_lights, fixed_places = Model(), {}, {}
 
 
 def windows(turn=0):
@@ -29,142 +31,18 @@ def sign(kind, x, y, z, width, tall, angle, both=True, thick=0.25, reflected=0.8
         add_light(x, y, z + tall / 2, hue, reflected, width, tall)
 
 
-# ---------------------------------------------------------------- the neon street: shops, signs and offices along the road
-buildings = []  # x, y, radius: to keep them apart.
-sign_count = 0
-for side in (-1, 1):
-    index = STREET + 4
-    while index < TUNNEL - 8:
-        width = rng.uniform(11, 21)
-        steps = int(width / 2 / 2)
-        middle = index + steps
-        depth = rng.uniform(13, 18)
-        offset = 10.6 + depth / 2
-        x, y = beside(middle, side * offset)
-        angle = angles[middle % COUNT]
-        tall = rng.uniform(17, 48) if rng.uniform() < 0.75 else rng.uniform(52, 84)
-        z = road[middle % COUNT, 2] - 1
-        kind = rng.choice(['office', 'flats', 'glass'], p=[0.35, 0.4, 0.25])
-        tint = rng.uniform(0.75, 1.25)
-        city.box(kind, x, y, z + 5.2, width - 0.3, depth, tall, angle, (tint,) * 3, windows())
-        shop = rng.integers(12)
-        shops = max(1, round(width / 5.6))
-        city.box('shops', x, y, z, width - 0.5, depth - 0.5, 5.2, angle, uv=lambda length, _: (shop / 12, 0, (shop + shops) / 12, 1), tops=False)
-        # The light of the shops on the ground.
-        fx, fy = beside(middle, side * 11)
-        add_light(fx, fy, 2.6, [COOL, WARM, GREEN, WARM, AMBER, VIOLET, WHITE, PINK, CYAN, AMBER, RED, WHITE][(shop + shops // 2) % 12], 0.32, width * 0.8, 3.5, 5)
-        # An awning, and signs over the pavement.
-        ax, ay = beside(middle, side * 10)
-        city.box('plain', ax, ay, z + 4.7, width - 1, 1.6, 0.18, angle, tuple(np.array(PALETTE[rng.integers(10)]) / 255 * 0.12))
-        level = z + 6
-        for part in range(rng.integers(1, 4)):
-            along = rng.uniform(-width / 2 + 1, width / 2 - 1)
-            high = rng.uniform(5.5, 10)
-            if level + high > z + tall:
-                break
-            sx, sy = beside(middle, side * (9.6 - rng.uniform(0, 0.5)), along)
-            sign('tall%d' % ((sign_count * 7 + 3) % 16), sx, sy, level, high * 0.26, high, angle, reflected=0.9)
-            sign_count += 1
-            level += high + rng.uniform(0.5, 2)
-        if rng.uniform() < 0.4:
-            sx, sy = beside(middle, side * 10.35)
-            sign('wide%d' % (sign_count % 8), sx, sy, z + min(tall, 12) - 2, min(width * 0.75, 11), min(width * 0.75, 11) * 0.375, angle - side * math.pi / 2, both=False, reflected=0.6)
-        if tall < 40 and rng.uniform() < 0.45:  # A screen on the roof.
-            sx, sy = beside(middle, side * 12)
-            sign('screen%d' % (sign_count % 4), sx, sy, z + 5.2 + tall + 0.6, 8, 10, angle + (0.5 if side > 0 else -0.5) + math.pi, both=True, reflected=0.8)
-        if rng.uniform() < 0.6:  # Tubes of light along the edges of the building.
-            hue = PALETTE[rng.choice([3, 4, 5, 8, 2])]
-            for edge in (-1, 1):
-                ex, ey = beside(middle, side * 10.5, edge * (width / 2 - 0.4))
-                city.neon(ex, ey, z + 5.4, ex, ey, z + 5 + tall, 0.22, hue)
-        buildings.append((x, y, max(width, depth) * 0.62))
-        index += steps * 2 + (0 if rng.uniform() < 0.8 else 2)
-# Bridges for pedestrians over the street, with large screens, and lines of small lamps.
-for number, share in enumerate((0.2, 0.5, 0.8)):
-    index = int(STREET + (TUNNEL - STREET) * share)
-    (x, y), angle, z = road[index, :2], angles[index], road[index, 2] + 7.6
-    city.box('plain', x, y, z, 2.8, 23, 0.5, angle, (0.1, 0.1, 0.13), bottom=True)
-    for edge in (-1, 1):
-        (ax, ay), (bx, by) = beside(index, -11, edge * 1.4), beside(index, 11, edge * 1.4)
-        city.neon(ax, ay, z, bx, by, z, 0.22, (CYAN, PINK, AMBER)[number])
-    sign('wide%d' % (0, 1, 2)[number], x - direction[index, 0] * 1.6, y - direction[index, 1] * 1.6, z + 0.6, 13, 4.875, angle + math.pi, both=False, reflected=1.1)
-for index in range(STREET + 12, TUNNEL - 10, 9):
-    (ax, ay), (bx, by), z = beside(index, -10.4), beside(index, 10.4), road[index, 2]
-    hue = (AMBER, WARM)[index % 2]
-    for part in range(13):
-        t = part / 12
-        px, py, pz = ax + (bx - ax) * t, ay + (by - ay) * t, z + 9 + rng.uniform(0, 0.1) - 1.6 * math.sin(t * math.pi)
-        city.neon(px, py, pz, px, py, pz + 0.34, 0.26, hue)
 
+def save_fixed(name):
+    """Save what was drawn since the last call as a model, whose origin is in its middle."""
+    global city
+    points = np.concatenate([corners[:, :2] for part in city.parts.values() for corners in part[0]])
+    middle = np.round((points.min(0) + points.max(0)) / 2)
+    city.save('bay-' + name, {key: MATERIALS[key] for key in city.parts}, middle)
+    fixed_places[name] = [float(v) * PIXELS for v in middle]
+    fixed_lights[name] = [(x - middle[0], y - middle[1], *others) for x, y, *others in lights]
+    lights.clear()
+    city = Model()
 
-
-def person(x, y, z, angle):
-    """Somebody walking under a clear umbrella, which catches the light."""
-    coat = np.array([(0.1, 0.1, 0.16), (0.2, 0.06, 0.07), (0.24, 0.2, 0.13), (0.05, 0.12, 0.14), (0.22, 0.22, 0.24)][rng.integers(5)])
-    c, s = math.cos(angle), math.sin(angle)
-    for side in (-1, 1):
-        city.box('plain', x - s * side * 0.1 + c * side * 0.14, y + c * side * 0.1 + s * side * 0.14, z, 0.16, 0.16, 0.85, angle, coat * 0.5, tops=False)
-    city.box('plain', x, y, z + 0.78, 0.3, 0.46, 0.68, angle, coat)
-    city.box('plain', x, y, z + 1.47, 0.22, 0.2, 0.25, angle, (0.16, 0.09, 0.06))
-    hue = np.array(PALETTE[[0, 1, 3, 4, 9, 9, 1][rng.integers(7)]]) / 255
-    top = z + 2.12
-    for part in range(8):
-        a0, a1 = part / 8 * 2 * math.pi, (part + 1) / 8 * 2 * math.pi
-        rim = lambda a, r, h: (x + math.cos(a) * r, y + math.sin(a) * r, top + h)
-        city.face('plain', [rim(a1, 0.62, -0.28), rim(a0, 0.62, -0.28), rim(a0, 0.3, -0.05), rim(a1, 0.3, -0.05)], shades=[hue * 0.8, hue * 0.8, hue * 0.4, hue * 0.4])
-        city.face('plain', [rim(a1, 0.3, -0.05), rim(a0, 0.3, -0.05), rim(a0, 0.01, 0.02), rim(a1, 0.01, 0.02)], shade=hue * 0.35)
-        city.face('plain', [rim(a0, 0.62, -0.28), rim(a1, 0.62, -0.28), rim(a1, 0.01, 0), rim(a0, 0.01, 0)], shade=hue * 0.6)
-
-
-for _ in range(110):
-    index, side = rng.integers(STREET, TUNNEL - 6), rng.choice([-1, 1])
-    x, y = beside(index, side * rng.uniform(7.3, 9))
-    person(x, y, road[index, 2] - 0.3, angles[index] + rng.choice([0, math.pi]))
-for _ in range(26):
-    index = rng.integers(20, STREET)
-    x, y = beside(index, rng.uniform(8, 17))
-    person(x, y, 2.4, angles[index] + rng.uniform(-0.4, 0.4))
-
-# ---------------------------------------------------------------- towers behind the street, hotels along the seafront
-for gx in np.arange(40, 1400, 33):
-    for gy in np.arange(20, 900, 33):
-        x, y = gx + rng.uniform(-7, 7), gy + rng.uniform(-7, 7)
-        cell = (min(CELLS, int(y / STEP)), min(CELLS, int(x / STEP)))
-        if from_sea[cell] < 26 or road_distance_of(x, y) < 34 or rng.uniform() < 0.12:
-            continue
-        if x > 985 and y > 600 or height[cell] > 9:
-            continue
-        if any(math.hypot(x - bx, y - by) < radius + 15 for bx, by, radius in buildings):
-            continue
-        downtown = math.exp(-((x - 700) / 330) ** 2 - ((y - 330) / 170) ** 2)
-        tall = rng.uniform(16, 40) + downtown * rng.uniform(20, 150) * (1.35 if rng.uniform() < 0.2 else 0.8)
-        if 230 < x < 330 and y > 500:
-            tall = rng.uniform(20, 46)
-        width, depth = rng.uniform(16, 25), rng.uniform(16, 25)
-        angle = rng.choice([0, 0.12, -0.2])
-        kind = rng.choice(['office', 'flats', 'glass'], p=[0.35, 0.3, 0.35]) if tall > 50 else rng.choice(['office', 'flats'])
-        tint = rng.uniform(0.6, 1.1)
-        z = height[cell] - 1
-        if 230 < x < 330 or road_distance_of(x, y) < 75:  # Shops, seen from the road.
-            shop = rng.integers(12)
-            city.box('shops', x, y, z + 0.8, width + 0.6, depth + 0.6, 5, angle, uv=lambda length, _: (shop / 12, 0, shop / 12 + round(length / 5.6) / 12, 1), tops=False)
-            city.box('plain', x, y, z + 5.8, width + 3, depth + 3, 0.25, angle, tuple(np.array(PALETTE[rng.integers(10)]) / 255 * 0.12), bottom=True)
-        city.box(kind, x, y, z, width, depth, tall, angle, (tint,) * 3, windows())
-        if tall > 85:
-            city.box(kind, x, y, z + tall, width * 0.6, depth * 0.6, tall * 0.16, angle, (tint,) * 3, windows())
-            top = z + tall * 1.16
-            city.box('plain', x, y, top, 0.8, 0.8, 14, angle, (0.1, 0.1, 0.12))
-            city.neon(x, y, top + 13, x, y, top + 14.6, 1.2, RED)
-        if tall > 60 and rng.uniform() < 0.55:
-            hue = PALETTE[rng.choice([3, 4, 5, 8, 2])]
-            for cx, cy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                c, s = math.cos(angle), math.sin(angle)
-                ox, oy = x + (cx * width * c - cy * depth * s) / 2, y + (cx * width * s + cy * depth * c) / 2
-                nx, ny = x + (cy * -1 * width * c - cx * depth * s) / 2, y + (cy * -1 * width * s + cx * depth * c) / 2
-                city.neon(ox, oy, z + tall * 0.55, ox, oy, z + tall, 0.7, hue)
-                city.neon(ox, oy, z + tall, nx, ny, z + tall, 0.7, hue)
-        elif 230 < x < 330 and rng.uniform() < 0.6:
-            sign('wide%d' % rng.integers(8), x + width / 2 + 0.3, y, z + tall - 6, 11, 4.1, angle, both=False, reflected=0)
 
 # ---------------------------------------------------------------- the seafront: lamps, a quay, and the platform of the Ferris wheel
 cross_2d = lambda a, b: a[0] * b[1] - a[1] * b[0]
@@ -193,34 +71,13 @@ for a, b in zip(quay[:-1], quay[1:]):
         ax, ay = a + inland * 0.6
         city.neon(ax, ay, top + 0.4, ax, ay, top + 1.3, 0.16, WARM)
 
-lamp_count = 0
-
-
-def lamp(index, side, hue=WARM, tall=8.5, offset=8.6, glow=13, strength=0.75):
-    x, y = beside(index, side * offset)
-    hx, hy = beside(index, side * (offset - 2.6))
-    z = road[index % COUNT, 2]
-    city.box('plain', x, y, z - 1, 0.22, 0.22, tall + 1, angles[index % COUNT], (0.12, 0.12, 0.15))
-    city.box('plain', (x + hx) / 2, (y + hy) / 2, z + tall - 0.1, 0.16, 2.8, 0.16, angles[index % COUNT], (0.12, 0.12, 0.15))
-    city.box('neon', hx, hy, z + tall - 0.25, 1.1, 0.34, 0.14, angles[index % COUNT], uv=lambda *_: ((PALETTE.index(hue) + 0.5) / 10, 0.5) * 2, tops=False, bottom=False)
-    c = np.array(hue) / 255
-    u = (PALETTE.index(hue) + 0.5) / 10
-    corners = [(*(np.array((hx, hy)) + direction[index % COUNT] * a * 0.55 + right[index % COUNT] * b * 0.17), z + tall - 0.25) for a, b in ((-1, 1), (-1, -1), (1, -1), (1, 1))]
-    city.face('neon', corners, (u, 0.5, u, 0.5))
-    add_light(hx, hy, z + tall - 0.3, hue, strength, 1.4, 1.1, glow)
-
-
-is_near_old_town = lambda index: index % COUNT > at(150, 1235)
-for index in list(range(0, STREET, 16)) + list(range(at(1108, 700), RAMP, 15)) + list(range(RAMP, OLD_TOWN, 19)):
-    lamp_count += 1
-    hue = COOL if at(1108, 700) <= index < RAMP else AMBER if index < STREET else WHITE
-    lamp(index, -1 if index < STREET else (1 if lamp_count % 2 else -1), hue)
+save_fixed('quay')
 
 # ---------------------------------------------------------------- the bridge over the bay
 deck = range(RAMP - 2, OLD_TOWN + 8, 3)
 for index in deck:
     i, j = index % COUNT, (index + 3) % COUNT
-    corner = lambda k, side, down: (*beside(k, side), road[k, 2] - down)
+    corner = lambda k, side, down: (*edge(k, side), road[k, 2] - down)
     thick = min(1.5, max(0.5, road[i, 2] - 3))
     for side in (-1, 1):
         a, b = corner(i, side * 7.1, thick), corner(j, side * 7.1, thick)
@@ -246,8 +103,8 @@ for pylon in PYLONS:
     angle, z = angles[pylon], road[pylon, 2]
     top = z + 62
     for side in (-1, 1):
-        bx, by = beside(pylon, side * 11.5)
-        tx, ty = beside(pylon, side * 3.2)
+        bx, by = edge(pylon, side * 11.5)
+        tx, ty = edge(pylon, side * 3.2)
         parts = 14
         for part in range(parts):
             t0, t1 = part / parts, (part + 1) / parts
@@ -256,17 +113,16 @@ for pylon in PYLONS:
             m = lean((low_z + high_z) / 2)
             glow = 0.12 + 0.5 * smoothstep((low_z + high_z) / 2, z - 4, z + 14) * (1 - 0.6 * smoothstep((low_z + high_z) / 2, z + 10, top))
             city.box('plain', bx + (tx - bx) * m, by + (ty - by) * m, low_z, 4.4 - 1.6 * t0, 3.2 - 1 * t0, high_z - low_z + 0.6, angle, np.array((0.62, 0.7, 1)) * glow)
-        edge = beside(pylon, side * 9.6)
-        city.neon(*beside(pylon, side * 9.7, -2.4), z + 1, *beside(pylon, side * 2.2, -1.5), top, 0.4, CYAN)
-        city.neon(*beside(pylon, side * 9.7, 2.4), z + 1, *beside(pylon, side * 2.2, 1.5), top, 0.4, CYAN)
+        city.neon(*edge(pylon, side * 9.7, -2.4), z + 1, *edge(pylon, side * 2.2, -1.5), top, 0.4, CYAN)
+        city.neon(*edge(pylon, side * 9.7, 2.4), z + 1, *edge(pylon, side * 2.2, 1.5), top, 0.4, CYAN)
         # The cables, in the colors of the sunrise.
         for number in range(1, 15):
             for way in (-1, 1):
                 along = number * 9.2
                 end = pylon + way * int(along / 2)
-                ex, ey = beside(end, side * 7)
+                ex, ey = edge(end, side * 7)
                 hue = (CYAN, BLUE, VIOLET, VIOLET, PINK, PINK, PINK)[min(6, number // 2)]
-                sx, sy = beside(pylon, side * 3)
+                sx, sy = edge(pylon, side * 3)
                 city.neon(sx, sy, top - 3 - (14 - number) * 2.1, ex, ey, road[end % COUNT, 2] + 0.3, 0.13, hue)
                 if number % 3 == 0:
                     add_light(ex, ey, road[end % COUNT, 2] + 8, hue, 0.5, 1.2, 16)
@@ -274,6 +130,8 @@ for pylon in PYLONS:
         x, y = road[pylon, :2]
         city.box('plain', x, y, z + 62 * level, 2.4, 14 - 7 * level, 2, angle, (0.2, 0.23, 0.34), bottom=True)
     city.neon(*road[pylon, :2], top + 1, *road[pylon, :2], top + 4, 1.4, RED)
+
+save_fixed('bridge')
 
 # ---------------------------------------------------------------- the tunnel, with rings of light going from orange to blue
 ring_colors = [np.array(hue, float) for hue in (AMBER, RED, PINK, VIOLET, BLUE, CYAN)]
@@ -298,183 +156,229 @@ for index in range(TUNNEL, PORT, 2):
         add_light(*road[index % COUNT, :2], road[index % COUNT, 2] + 7.6, hue_at(t), 1.0, 8, 0.8, 9)
         for side in (-1, 1):
             add_light(*beside(index, side * 8), road[index % COUNT, 2] + 3, hue_at(t), 0.55, 0.6, 5)
-for index, way in ((TUNNEL, -1), (PORT, 1)):  # The entrances.
+concrete = np.asarray(Image.open(os.path.join(STORE, '3D Cubes', 'AmbientCG', 'ambientcg-concrete-034-color.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)).astype(float)
+joints = np.minimum(np.indices((512, 512))[0] % 256, np.indices((512, 512))[1] % 128) < 2
+concrete[joints] *= 0.45
+MATERIALS['concrete'] = {'image': encoded(Image.fromarray(concrete.astype('u1'))), 'rough': 0.6}
+for index, way in ((TUNNEL, -1), (PORT, 1)):  # The entrances: a wall around the arch, lighted by its neon tubes.
+    z, hue = road[index % COUNT, 2], AMBER if way < 0 else CYAN
+    spot = lambda side, h, out=0.0: (*edge(index, side, way * (1.0 + out)), z + h)
+    glow = lambda side, h: (0.035 + 0.5 * math.exp(-max(0, math.hypot(side, h - 2) - 8) / 3.2)) * (0.35 + 0.65 * np.array(hue) / 255)
+    columns = np.r_[np.linspace(-24, -8.4, 7), np.linspace(-7.2, 7.2, 9), np.linspace(8.4, 24, 7)]
+    top_at = lambda side: float(np.interp(side, [p[0] for p in arch[1:-1]], [p[1] for p in arch[1:-1]])) if abs(side) < 8.3 else -2.0
+    for a, b in zip(columns[:-1], columns[1:]):
+        for part in range(5):
+            low_a, low_b = [top_at(s) + (13 - top_at(s)) * part / 5 for s in (a, b)]
+            high_a, high_b = [top_at(s) + (13 - top_at(s)) * (part + 1) / 5 for s in (a, b)]
+            points = [(a, low_a), (b, low_b), (b, high_b), (a, high_a)]
+            if way > 0:
+                points = [points[1], points[0], points[3], points[2]]
+            city.face('concrete', [spot(*p) for p in points], uvs=[(p[0] / 8, -p[1] / 8) for p in points], shades=[glow(*p) for p in points])
     angle = angles[index % COUNT]
-    for side in (-1, 1):
-        x, y = beside(index, side * 15.2, way * -1)
-        city.box('plain', x, y, 1, 3, 14, 13, angle, (0.13, 0.13, 0.17))
-    x, y = beside(index, 0, way * -1)
-    z = road[index % COUNT, 2]
-    city.box('plain', x, y, z + 8, 3, 44, 6, angle, (0.13, 0.13, 0.17), bottom=True)
-    hue = AMBER if way < 0 else CYAN
-    ring = [(*beside(index, p[0] * 1.03, way * 0.6), z + p[1] + 0.2) for p in arch]
+    for side in (-24.6, 24.6):  # Pillars, and a beam on the wall.
+        city.box('concrete', *edge(index, side, way * 0.9), z - 2, 2.4, 1.6, 16, angle, (0.09, 0.09, 0.1), uv=lambda length, high: (0, 0, length / 8, high / 8))
+    city.box('concrete', *edge(index, 0.001, way * 0.9), z + 13, 2.4, 51, 1.2, angle, (0.1, 0.1, 0.115), uv=lambda length, high: (0, 0, length / 8, high / 8), bottom=True)
+    for side in np.arange(-22, 23, 4.4):
+        if abs(side) > 9:
+            city.box('neon', *edge(index, side, way * 1.3), z + 12.6, 0.3, 1.6, 0.16, angle, uv=lambda *_: ((PALETTE.index(hue) + 0.5) / 10, 0.5) * 2, tops=False)
+    ring = [(*edge(index, p[0] * 1.03, way * 1.2), z + p[1] + 0.2) for p in arch]
     for a, b in zip(ring[:-1], ring[1:]):
         city.neon(*a, *b, 0.45, hue)
-    sign('wide%d' % (4 if way < 0 else 0), *beside(index, 0, way * 0.75), z + 9, 13, 4.6, angle + (math.pi if way < 0 else 0), both=False, reflected=1)
-# Low buildings over the tunnel.
-for index in range(TUNNEL + 8, PORT - 6, 9):
-    x, y = road[index, :2]
-    city.box(rng.choice(['office', 'flats']), x, y, road[index, 2] + 8.3, 17, rng.uniform(20, 34), rng.uniform(8, 26), angles[index], (0.9,) * 3, windows())
+    sign('wide%d' % (4 if way < 0 else 0), *edge(index, 0, way * 1.25), z + 9, 13, 3.6, angle + (math.pi if way < 0 else 0), both=False, reflected=1)
+for index in range(TUNNEL + 1, PORT - 1, 4):  # The outside of the tunnel.
+    z, angle = road[index, 2], angles[index]
+    city.box('concrete', *road[index, :2], z + 8.1, 9.6, 26, 0.6, angle, (0.09, 0.09, 0.1), uv=lambda length, high: (0, 0, length / 8, high / 8))
     for side in (-1, 1):
-        x, y = beside(index, side * 13)
-        city.box('plain', x, y, 1, 18.5, 9, road[index, 2] + 7.4, angles[index], (0.07, 0.07, 0.09))
+        city.box('concrete', *beside(index, side * 12.6), z - 2, 9.6, 1, 10.1, angle, (0.1, 0.1, 0.115), uv=lambda length, high: (0, 0, length / 8, high / 8), tops=False)
+        city.neon(*beside(index, side * 13.15, -4.4), z + 7.7, *beside(index, side * 13.15, 4.4), z + 7.7, 0.14, VIOLET)
+save_fixed('tunnel')
 
-# ---------------------------------------------------------------- the port: containers, cranes and a ship
-
-
-def container(x, y, z, angle=0, top=True):
-    index = rng.integers(8)
-    u, v = index % 2 / 2, index // 2 / 4
-    shade = rng.uniform(0.65, 1.0)
-    city.box('containers', x, y, z, 12.2, 2.5, 2.55, angle, (shade,) * 3, tops=False, dark_base=0.7,
-             uv=lambda length, _: (u + 0.003, v + 0.003, u + 0.39, v + 0.247) if length > 5 else (u + 0.395, v + 0.003, u + 0.497, v + 0.247))
-    if top:
-        c, s = math.cos(angle), math.sin(angle)
-        to = lambda a, b: (x + a * c - b * s, y + a * s + b * c, z + 2.55)
-        city.face('plain', [to(-6.1, 1.25), to(6.1, 1.25), to(6.1, -1.25), to(-6.1, -1.25)], shade=np.array(CONTAINERS[index]) / 255 * 0.4)
-
-
-for gx in np.arange(1006, 1395, 14.5):
-    for gy in np.arange(655, 1330, 6.2):
-        cell = (min(CELLS, int(gy / STEP)), min(CELLS, int(gx / STEP)))
-        gap = road_distance_of(gx, gy)
-        if gap < 15 or gap > 120 or from_sea[cell] < 24 or rng.uniform() < 0.22 or int(gy / 6.2) % 7 == 0 or height[cell] > 6.5:
-            continue
-        stack = rng.integers(1, 5) if gap > 22 else rng.integers(1, 3)
-        for level in range(stack):
-            container(gx + rng.uniform(-0.3, 0.3), gy, height[cell] + level * 2.62, top=level == stack - 1)
-for cx, cy in ((1002, 760), (1002, 830), (1002, 905), (1012, 1120)):  # The cranes, over the water.
-    z = 2
-    paint = (0.62, 0.1, 0.05)
-    for ox in (0, 17):
-        for oy in (-8, 8):
-            city.box('plain', cx + ox, cy + oy, z, 1.4, 1.4, 34, 0, paint)
-        city.box('plain', cx + ox, cy, z + 13, 1.2, 17, 1.4, 0, paint, bottom=True)
-        city.box('plain', cx + ox, cy, z + 33, 1.4, 18, 1.6, 0, paint, bottom=True)
-    for oy in (-3, 3):
-        city.box('plain', cx - 12, cy + oy, z + 35, 78, 0.9, 2, 0, paint, bottom=True)
-    city.box('plain', cx + 8, cy, z + 37, 9, 7, 5, 0, (0.4, 0.4, 0.42))
-    city.box('plain', cx + 2, cy, z + 36, 1.3, 1.3, 17, 0, paint)
-    for far in (-50, 26):
-        for oy in (-3, 3):
-            a, b = np.array((cx + 2, cy, z + 53)), np.array((cx + far, cy + oy, z + 37))
-            for off in (0.12,):
-                city.face('plain', [a, b, b + (0, 0, off * 3), a + (0, 0, off * 3)], shade=paint)
-                city.face('plain', [b, a, a + (0, 0, off * 3), b + (0, 0, off * 3)], shade=paint)
-    for tube in range(-46, 24, 10):
-        city.neon(cx + tube, cy - 3.6, z + 35, cx + tube + 1.4, cy - 3.6, z + 35, 0.6, COOL)
-    city.neon(cx + 2, cy, z + 53, cx + 2, cy, z + 54.5, 1.2, RED)
-    city.neon(cx - 50, cy, z + 37.5, cx - 50, cy, z + 39, 1.2, RED)
-    add_light(cx + 8, cy, z + 30, COOL, 0.7, 14, 3)
-# High masts light the port.
-for index in range(at(1108, 700), RAMP - 10, 26):
-    side = 1 if index // 26 % 2 else -1
-    x, y = beside(index, side * 13.2)
-    z = road[index, 2]
-    city.box('plain', x, y, z - 1, 0.7, 0.7, 25, 0, (0.16, 0.17, 0.2))
-    city.box('plain', x, y, z + 23.4, 6, 1, 0.5, angles[index] + math.pi / 2, (0.16, 0.17, 0.2))
-    for part in range(-2, 3):
-        fx, fy = x + right[index, 0] * part * 1.2, y + right[index, 1] * part * 1.2
-        for way in (0, math.pi):
-            u = (PALETTE.index(COOL) + 0.5) / 10
-            c, s = math.cos(angles[index] + way) * 0.6, math.sin(angles[index] + way) * 0.6
-            city.face('neon', [(fx + c - s * 0.75, fy + s + c * 0.75, z + 23), (fx + c + s * 0.75, fy + s - c * 0.75, z + 23),
-                               (fx + c * 0.4 + s * 0.75, fy + s * 0.4 - c * 0.75, z + 24), (fx + c * 0.4 - s * 0.75, fy + s * 0.4 + c * 0.75, z + 24)], (u, 0.5, u, 0.5))
-    add_light(x, y, z + 23, COOL, 0.9, 7, 2.5, 26)
-city.box('plain', 955, 835, -3, 26, 150, 13, 0, (0.09, 0.1, 0.14))
-city.box('flats', 955, 895, 10, 20, 14, 18, 0, (1, 1, 1), windows())
-for row in range(9):
-    for column in range(-4, 5):
-        for level in range(rng.integers(1, 5)):
-            container(955 + column * 2.6, 775 + row * 12.6, 10 + level * 2.6, math.pi / 2)
-
-# ---------------------------------------------------------------- the old town: wooden houses, paper lanterns
-lantern_uv = [sign_places['lantern%d' % i][0] for i in range(4)]
-
-
-def lantern(x, y, z, size=0.7, reflected=0.0):
-    """A paper lantern: 8 sides."""
-    place = lantern_uv[rng.integers(4)]
-    rings = [(0.5, 0), (1, 0.28), (1, 0.72), (0.5, 1)]
-    for (r0, h0), (r1, h1) in zip(rings[:-1], rings[1:]):
-        for part in range(8):
-            a0, a1 = part / 8 * 2 * math.pi, (part + 1) / 8 * 2 * math.pi
-            u0, u1 = (place[0] + (place[2] - place[0]) * (part % 4) / 4), (place[0] + (place[2] - place[0]) * (part % 4 + 1) / 4)
-            v = lambda h: place[3] + (place[1] - place[3]) * h
-            point = lambda a, r, h: (x + math.cos(a) * r * size / 2, y + math.sin(a) * r * size / 2, z + h * size * 1.25)
-            city.face('signs', [point(a1, r0, h0), point(a0, r0, h0), point(a0, r1, h1), point(a1, r1, h1)], uvs=[(u0, v(h0)), (u1, v(h0)), (u1, v(h1)), (u0, v(h1))])
-    if reflected:
-        add_light(x, y, z + size * 0.6, (255, 96, 40), reflected, 1.2, 1.6, 7)
-
-
-roof = (0.055, 0.06, 0.08)
-for side in (-1, 1):
-    index = at(120, 1210) if side < 0 else at(120, 1210) + 3
-    while index < COUNT + 2:
-        bend = angles[(index + 5) % COUNT] - angles[(index - 5) % COUNT]
-        width = rng.uniform(8.5, 13)
-        depth, tall = rng.uniform(8, 11), rng.uniform(5.6, 6.8)
-        middle = index + int(width / 4)
-        offset = 9.6 + depth / 2
-        x, y = beside(middle, side * offset)
-        clear = min(np.hypot(road[:, 0] - px, road[:, 1] - py).min() for px in (x - 5, x, x + 5) for py in (y - 5, y, y + 5))
-        cell = (min(CELLS, int(y / STEP)), min(CELLS, int(x / STEP)))
-        if clear < 7.2 or any(math.hypot(x - bx, y - by) < radius + width * 0.45 for bx, by, radius in buildings) or from_sea[cell] < 14 or x > 296:
-            index += 2
-            continue
-        angle, z = angles[middle % COUNT], road[middle % COUNT, 2] - 0.6
-        start = rng.integers(8) / 8
-        city.box('machiya', x, y, z, width, depth, tall, angle, (1.1, 1, 0.95), lambda length, high: (start, start, start + round(length / 1.6) / 8, start + 2 / 8), tops=False)
-        c, s = math.cos(angle), math.sin(angle)
-        to = lambda a, b, h: (x + a * c - b * s, y + a * s + b * c, z + h)
-        a, b = width / 2 + 0.5, depth / 2 + 1.1
-        ridge, eave = tall + 2.6, tall - 0.35
-        lit = np.array((0.26, 0.12, 0.07))
-        for way in (1, -1):
-            low_edge = [to(a * way, b * way, eave), to(-a * way, b * way, eave)]
-            city.face('plain', [*low_edge, to(-a * way, 0, ridge), to(a * way, 0, ridge)], shade=roof)
-            city.face('plain', [low_edge[1], low_edge[0], to(a * way, 0, eave + 0.3), to(-a * way, 0, eave + 0.3)], shade=lit)
-            end = [to(a * way - 0.5 * way, -b * way, eave), to(a * way - 0.5 * way, b * way, eave), to(a * way - 0.5 * way, 0, ridge)]
-            city.face('plain', [end[0], end[1], end[2], end[2]], shade=(0.09, 0.07, 0.06))
-            # A small roof over the door.
-            city.face('plain', [to(a * way, (b + 0.5) * way, 2.75), to(-a * way, (b + 0.5) * way, 2.75), to(-a * way, (b - 1.1) * way, 3.4), to(a * way, (b - 1.1) * way, 3.4)], shade=roof)
-        for number in range(int(width // 2.6)):
-            lx, ly = beside(middle, side * 8.4, -width / 2 + 1.4 + number * 2.6)
-            lantern(lx, ly, z + 2.0, 0.62, 0.55 if number == 1 else 0)
-        if rng.uniform() < 0.35:
-            sx, sy = beside(middle, side * 8.5, width / 2 - 0.4)
-            sign('tall%d' % (0, 5, 7, 3, 8)[rng.integers(5)], sx, sy, z + 3, 1, 3.6, angle, reflected=0.5)
-        if rng.uniform() < 0.3:
-            sx, sy = beside(middle, side * 8.9, -width / 2 - 0.2)
-            place = sign_places['drinks%d' % rng.integers(4)][0]
-            city.box('signs', sx, sy, z + 0.4, 1.1, 0.8, 2, angle, uv=lambda *_: place, tops=False)
-            add_light(sx, sy, z + 1.4, COOL, 0.5, 1.1, 1.8, 5)
-        buildings.append((x, y, width * 0.5))
-        index += int(width / 2) + 1
-for index in range(at(140, 1235), COUNT - 6, 11):  # Lanterns hanging over the road.
-    (ax, ay), (bx, by), z = beside(index, -8.8), beside(index, 8.8), road[index, 2]
-    for px, py in ((ax, ay), (bx, by)):
-        city.box('plain', px, py, z - 1, 0.2, 0.2, 7.6, 0, (0.1, 0.06, 0.05))
-    for part in range(1, 8):
-        t = part / 8
-        lantern(ax + (bx - ax) * t, ay + (by - ay) * t, z + 5.4 - 0.9 * math.sin(t * math.pi), 0.75, 0.8 if part == 4 else 0)
-
-# ---------------------------------------------------------------- road signs, and small lights along the barriers
-for index, number, way in ((at(1140, 1040), 0, 0), (at(400, 1172), 1, 0), (at(380, 497), 0, 0)):
-    (x, y), angle, z = road[index, :2], angles[index], road[index, 2]
-    for side in (-1, 1):
-        city.box('plain', *beside(index, side * 8), z - 1, 0.4, 0.4, 9, angle, (0.14, 0.14, 0.17))
-    city.box('plain', x, y, z + 7.6, 0.35, 16.4, 0.35, angle, (0.14, 0.14, 0.17), bottom=True)
-    place = sign_places['panel%d' % number][0]
-    sx, sy = x - direction[index, 0] * 0.3, y - direction[index, 1] * 0.3
-    sign('panel%d' % number, sx, sy, z + 5.8, 12, 3, angle + math.pi, both=False, reflected=0.5)
+# ---------------------------------------------------------------- small lights along the barriers
 GUIDES = [(0, STREET, 1, WARM), (at(1104, 690), RAMP, 1, AMBER), (at(1104, 690), RAMP, -1, AMBER), (RAMP, OLD_TOWN, 1, BLUE), (RAMP, OLD_TOWN, -1, BLUE)]
 for start, end, side, hue in GUIDES:
     for index in range(start, end, 5):
-        x, y = beside(index, side * 6.32)
+        x, y = edge(index, side * 6.32)
         city.neon(x, y, road[index, 2] + 0.98, x, y, road[index, 2] + 1.16, 0.16, hue)
+save_fixed('barrier-lights')
 
-city.save('neon-city', MATERIALS, CENTER)
+# ---------------------------------------------------------------- objects
+placed = {}  # Positions and angles, by object.
+taken = []  # Rectangles on the ground, to keep buildings apart: center, axes, half sizes.
+DEPTHS = {**{name: options[1] for name, options in STREET_BUILDINGS.items()}, **{'house-%d' % kind: 9 for kind in range(3)},
+          'tower-offices': 26, 'tower-glass': 33, 'tower-hotel': 18, 'tower-flats': 17, 'tower-crown': 30, 'round-building': 23}
+WIDTHS = {**{name: 12 for name in STREET_BUILDINGS}, **{'house-%d' % kind: 11.2 for kind in range(3)},
+          'tower-offices': 30, 'tower-glass': 28, 'tower-hotel': 42, 'tower-flats': 26, 'tower-crown': 30, 'round-building': 23}
+
+
+def ground_at(x, y):
+    return float(ndimage.map_coordinates(height, [[min(CELLS, max(0, y / STEP))], [min(CELLS, max(0, x / STEP))]], order=1)[0])
+
+
+def put(name, x, y, z, angle):
+    """`angle` in radians: where the X axis of the model goes."""
+    placed.setdefault(name, []).append([round(float(value), 1) for value in (x * PIXELS, y * PIXELS, z * PIXELS, math.degrees(angle) % 360)])
+
+
+def put_building(name, x, y, angle, margin=0.2, from_road=3.2):
+    """Nothing is done if there is no room."""
+    along, across = DEPTHS[name] / 2, WIDTHS[name] / 2
+    ax, ay = np.array((math.cos(angle), math.sin(angle))), np.array((-math.sin(angle), math.cos(angle)))
+    corners = [np.array((x, y)) + ax * along * a + ay * across * b for a in (-1, 0, 1) for b in (-1, 0, 1)]
+    for corner in corners:
+        gaps = np.hypot(road[:, 0] - corner[0], road[:, 1] - corner[1])
+        if gaps.min() < half_width[gaps.argmin()] + from_road:
+            return False
+    for center, bx, by, b_along, b_across in taken:
+        away = center - (x, y)
+        if all(abs(away @ axis) < abs(ax @ axis) * along + abs(ay @ axis) * across + abs(bx @ axis) * b_along + abs(by @ axis) * b_across + margin
+               for axis in (ax, ay, bx, by)):
+            return False
+    if min(from_sea[min(CELLS, max(0, int(c[1] / STEP))), min(CELLS, max(0, int(c[0] / STEP)))] for c in corners) < 10:
+        return False
+    taken.append((np.array((x, y)), ax, ay, along, across))
+    put(name, x, y, min(ground_at(*corner) for corner in corners) - 0.05, angle)
+    return True
+
+
+def to_road(index, side):
+    """The angle of what looks at the road from its side."""
+    return math.atan2(-right[index % COUNT, 1] * side, -right[index % COUNT, 0] * side)
+
+
+def put_beside(name, index, side, gap, along=0, **options):
+    x, y = beside(index, side * (half_width[index % COUNT] + gap + DEPTHS[name] / 2), along)
+    return put_building(name, x, y, to_road(index, side), **options)
+
+
+def put_thing(name, index, side, gap, along=0, turn=0.0, z=None):
+    index %= COUNT
+    x, y = beside(index, side * (half_width[index] + gap) if side else gap, along)
+    put(name, x, y, ground_at(x, y) if z is None else z, (to_road(index, side) if side else angles[index]) + turn)
+
+
+rng = np.random.default_rng(5)
+taken.append((np.array((road[RAILWAY, 0], road[RAILWAY, 1] - 200)), np.array((1, 0)), np.array((0, 1)), 5.5, 195))
+taken.append((np.array((road[RAILWAY, 0], road[RAILWAY, 1] + 60)), np.array((1, 0)), np.array((0, 1)), 5.5, 55))
+# The great crossing: the round building, screens, and a street on both sides.
+for side, name in ((-1, 'round-building'), (1, 'electronics')):
+    put_beside(name, CROSSING + (12 if side < 0 else 11), side, 5)
+for side, name in ((-1, 'karaoke'), (1, 'boutique')):
+    put_beside(name, CROSSING - 10, side, 5)
+for way in (-1, 1):
+    put_thing('crosswalk', CROSSING + way * 6, 0, 0, z=road[CROSSING + way * 6, 2] + 0.09)
+for side in (-1, 1):
+    x, y = beside(CROSSING, side * (half_width[CROSSING] + 3))
+    put('crosswalk', x, y, ground_at(x, y) + 0.14, angles[CROSSING] + math.pi / 2)
+    put_thing('traffic-light', CROSSING + (8 if side < 0 else -8), side, 0.9)
+    taken.append((beside(CROSSING, side * 60), direction[CROSSING], right[CROSSING], 9, 45))  # The side street.
+    for far in (24, 42, 60, 78):  # Its buildings.
+        for way in (-1, 1):
+            name = ('ramen', 'cafe', 'sushi', 'books', 'konbini', 'arcade')[rng.integers(6)]
+            x, y = beside(CROSSING, side * (half_width[CROSSING] + far), way * (9.6 + DEPTHS[name] / 2))
+            put_building(name, x, y, angles[CROSSING] + (math.pi if way > 0 else 0))
+    put_beside('tower-crown' if side < 0 else 'tower-glass', CROSSING, side, 112)
+    put_thing('walkers-%d' % (side + 1), CROSSING, side, 5, 1)
+    put_thing('screen-%d' % (1 + side), CROSSING - 10, side, 9, 0, z=ground_at(*beside(CROSSING - 10, side * 24)) + (SHOP_TALL + 6 * FLOOR + 0.6 if side > 0 else SHOP_TALL + 8 * FLOOR + 0.6))
+# The neon street: a boulevard, then a narrower street after the crossing.
+order = {-1: ['arcade', 'ramen', 'drugstore', 'cafe', 'books', 'karaoke', 'konbini', 'electronics', 'sushi', 'boutique'],
+         1: ['drugstore', 'konbini', 'karaoke', 'sushi', 'electronics', 'ramen', 'boutique', 'arcade', 'cafe', 'books']}
+for side in (-1, 1):
+    index, count = STREET - 4, 0
+    while index < TUNNEL - 9:
+        if RAILWAY - 4 <= index <= RAILWAY + 4:
+            index += 1
+            continue
+        gap = 4.6 if index < CROSSING else 3.6
+        name = order[side][count % 10]
+        if put_beside(name, index, side, gap, from_road=2.6):
+            count += 1
+            # Neon signs on the front, over the ones of the shops.
+            top = STREET_BUILDINGS[name][0] * FLOOR + SHOP_TALL
+            z = ground_at(*beside(index, side * (half_width[index] + gap + 2)))
+            if count % 3 == 0 and top > 24:
+                put_thing('neon-sign-%d' % (4 + count // 3 % 4), index, side, gap, 0, z=z + top - 7)
+            elif count % 3 == 1 and top > 15:
+                put_thing('neon-sign-%d' % (count // 3 % 4), index, side, gap, 3.1 if count % 2 else -3.1, z=z + min(top - 9, 9))
+            index += 6
+        else:
+            index += 1
+for number, index in enumerate(range(STREET + 6, TUNNEL - 12, 15)):  # Towers behind.
+    side = 1 if number % 2 else -1
+    put_beside(('tower-offices', 'tower-hotel', 'tower-glass', 'tower-flats', 'tower-crown')[number % 5], index, side, 24 + rng.uniform(0, 6), margin=1.5)
+# The railway goes over the street, then over the sea and under the bridge.
+RAILS = [road[RAILWAY, 0], 60, 1356]  # X, and where it starts and ends.
+for number in range(27):
+    put('viaduct', RAILS[0], RAILS[1] + 24 + number * 48, road[RAILWAY, 2] - 0.2, 0)
+for index in range(CROSSING + 34, TUNNEL - 12, 13):
+    put_thing('string-of-lights', index, 0, 0, z=road[index, 2] - 0.3)
+put_thing('footbridge', STREET + 38, 0, 0, z=road[STREET + 38, 2] - 0.3)
+for number in range(46):
+    index = int(rng.integers(STREET, TUNNEL - 8))
+    put_thing('walkers-%d' % (number % 3), index, 1 if number % 2 else -1, 2.4 + rng.uniform(-0.4, 0.4))
+for index, side in ((STREET + 21, 1), (CROSSING + 47, -1), (TUNNEL - 26, 1), (at(306, 760), 1)):
+    put_thing('vending-machines', index, side, 3.4 if index > CROSSING else 4.3)
+
+# The seafront: hotels on the other side of the road, with shops between them.
+index, count = 6, 0
+while index < STREET - 12:
+    name = ('tower-hotel', 'cafe', 'konbini', 'tower-flats', 'sushi', 'boutique', 'tower-offices', 'books', 'ramen')[count % 9]
+    if put_beside(name, index, -1, 8 if name.startswith('tower') else 5, margin=1.2):
+        count += 1
+        index += int(WIDTHS[name] / 4)
+    index += 1
+for number in range(12):
+    put_thing('walkers-%d' % (number % 3), int(rng.integers(10, STREET - 10)), 1 if number % 3 == 0 else -1, rng.uniform(2, 3.5))
+put_building('round-building', *beside(at(1035, 520), -60), to_road(at(1035, 520), -1))
+put('radio-tower', 1090, 385, ground_at(1090, 385) - 0.3, 0.35)
+
+# Over the tunnel.
+for number, index in enumerate(range(TUNNEL + 9, PORT - 8, 13)):
+    x, y = road[index, :2]
+    put(('tower-flats', 'tower-hotel', 'tower-flats')[number % 3], x, y, road[index, 2] + 8.6, angles[index])
+for index in range(TUNNEL + 4, PORT, 5):  # They stay on the ground.
+    taken.append((road[index, :2], direction[index], right[index], 6, 19))
+
+# The port: containers, cranes and a ship.
+for gx in np.arange(1006, 1395, 16):
+    for gy in np.arange(655, 1330, 19):
+        name = ('high', 'low', 'long', 'mixed', 'pair')[rng.integers(5)]
+        half = {'long': 8.3, 'pair': 2.8}.get(name, 4.2)
+        spots = [(gx + a, gy + b) for a in (-6.1, 0, 6.1) for b in (-half, 0, half)]
+        gaps = [np.hypot(road[:, 0] - x, road[:, 1] - y) for x, y in spots]
+        gap = min(v.min() - half_width[v.argmin()] for v in gaps)
+        cell = (min(CELLS, int(gy / STEP)), min(CELLS, int(gx / STEP)))
+        if gap < 5 or gap > 48 or from_sea[cell] < 24 or height[cell] > 6.5 or rng.uniform() < 0.12:
+            continue
+        put('containers-' + name, gx, gy, min(ground_at(*spot) for spot in spots) - 0.05, math.pi * rng.integers(2))
+for cx, cy in ((1002, 760), (1002, 830), (1002, 905), (1012, 1120)):
+    put('crane', cx, cy, 2, 0)
+put('cargo-ship', 958, 840, 0, math.pi / 2)
+for number, index in enumerate(range(at(1108, 700), RAMP - 10, 26)):
+    put_thing('port-mast', index, 1 if number % 2 else -1, 3.2)
+
+# The old town.
+for side in (-1, 1):
+    index, count = at(120, 1210) + (0 if side < 0 else 3), side
+    while index < COUNT + 2:
+        if beside(index, side * 12)[0] < 292 and put_beside('house-%d' % (count % 3), index, side, 2.6, from_road=1.6):
+            count += 1
+            index += 5
+        else:
+            index += 1
+for index in range(at(140, 1235), COUNT - 6, 11):
+    put_thing('string-of-lanterns', index, 0, 0, z=road[index % COUNT, 2] - 0.6)
+
+# Street lamps and road signs.
+for number, index in enumerate(range(4, CROSSING + 20, 16)):
+    for side in ((-1, 1) if index > STREET - 6 else ((-1, 1)[number % 2],)):
+        if abs(index - CROSSING) > 9:
+            put_thing('street-lamp-warm', index, side, 1.6)
+for number, index in enumerate(range(PORT + 6, RAMP, 15)):
+    put_thing('street-lamp-cool', index, 1 if number % 2 else -1, 1.9)
+for number, index in enumerate(range(RAMP, OLD_TOWN, 19)):
+    put_thing('street-lamp-white', index, 1 if number % 2 else -1, 0.9, z=road[index, 2] - 0.3)
+for number, index in enumerate((at(1140, 1040), at(400, 1172), at(380, 497))):
+    put_thing('road-sign-%d' % (number % 2), index, 0, 0, turn=math.pi, z=road[index, 2] - 0.6)
 
 # ---------------------------------------------------------------- lights of the city in the sea, and the skyline
 sea_lights = Model()
@@ -534,8 +438,8 @@ for number in range(48):
         # Round cabins look right whatever their angle.
         for part in range(8):
             b0, b1 = part / 8 * 2 * math.pi, (part + 1) / 8 * 2 * math.pi
-            edge = lambda b, depth: (x + math.cos(b) * 1.35, depth, z + math.sin(b) * 1.35)
-            wheel.face('plain', [edge(b0, -1.1), edge(b0, 1.1), edge(b1, 1.1), edge(b1, -1.1)][::-1], shade=np.array(PALETTE[number // 2 % 10]) / 255 * 0.5)
+            cabin = lambda b, depth: (x + math.cos(b) * 1.35, depth, z + math.sin(b) * 1.35)
+            wheel.face('plain', [cabin(b0, -1.1), cabin(b0, 1.1), cabin(b1, 1.1), cabin(b1, -1.1)][::-1], shade=np.array(PALETTE[number // 2 % 10]) / 255 * 0.5)
         for depth in (-1.12, 1.12):
             wheel.neon(x - 0.8, depth, z, x + 0.8, depth, z, 1.4, WARM)
 wheel.save('ferris-wheel', {'plain': PLAIN, 'neon': NEON})
@@ -605,8 +509,8 @@ tail = io.BytesIO()
 Image.new('RGB', (8, 8), (255, 12, 8)).save(tail, 'WEBP', lossless=True)
 car_lights.save('car-lights', {'neon': NEON, 'tail': {'light': tail.getvalue(), 'strength': 1.0, 'color': [0.1, 0, 0, 1], 'double': True}, 'beam': {'image': output.getvalue(), 'light': output.getvalue(), 'strength': 0.2, 'blend': True, 'double': True}})
 
-# The two large models are compressed: 6 times smaller.
-for name in ('neon-city', 'neon-skyline'):
+# The largest models are compressed: 6 times smaller.
+for name in ('bay-bridge', 'bay-tunnel', 'bay-quay', 'neon-skyline'):
     path = os.path.join(ASSETS, name + '.glb')
     subprocess.run(['npx', '--yes', '@gltf-transform/cli', 'draco', path, path, '--quantize-position', '16', '--quantize-normal', '8',
                     '--quantize-texcoord', '14', '--quantize-color', '8'], check=True, stdout=subprocess.DEVNULL)
@@ -627,6 +531,22 @@ if STORE:
     mark = smoothstep(light, 120, 175)
     dark = highway * 0.62 + np.array([2, 4, 10])
     Image.fromarray((dark * (1 - mark) + (highway * 1.12) * mark).clip(0, 255).astype('u1')).save(os.path.join(ASSETS, 'road-city.webp'), quality=80, method=6)
+    # The boulevard: 4 lanes of 5.5 meters, on 12 meters.
+    asphalt = np.asarray(Image.open(os.path.join(STORE, '3D Cubes', 'AmbientCG', 'ambientcg-asphalt-010-color.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)).astype(float)
+    asphalt = np.tile(asphalt, (1, 2, 1))
+    asphalt = asphalt / asphalt.mean() * dark.mean() * (1 - 0.12 * np.cos(np.arange(1024) / 128 * 2 * np.pi)[None, :, None])  # Darker where wheels go.
+    marks = Image.new('RGBA', (1024, 512))
+    draw = ImageDraw.Draw(marks)
+    for center in (26, 997):
+        draw.rectangle((center - 4, 0, center + 4, 512), fill=(196, 200, 206, 235))
+    for center in (505, 519):
+        draw.rectangle((center - 3, 0, center + 3, 512), fill=(214, 138, 40, 235))
+    for center in (268, 756):
+        draw.rectangle((center - 3, 0, center + 3, 256), fill=(196, 200, 206, 235))
+    marks = np.asarray(marks).astype(float)
+    worn = 0.62 + 0.38 * smoothstep(blur(np.random.default_rng(8).standard_normal((512, 1024)), 3, mode='wrap') * 9, -1, 0.4)
+    cover = marks[..., 3:] / 255 * worn[..., None]
+    Image.fromarray((asphalt * (1 - cover) + marks[..., :3] * cover).clip(0, 255).astype('u1')).save(os.path.join(ASSETS, 'road-boulevard.webp'), quality=82, method=6)
     for name in ('Front', 'Right', 'Back', 'Left', 'Top', 'Bottom'):
         face = np.asarray(Image.open(os.path.join(STORE, '3D Skyboxes', 'Hazy Dusk_%s.jpg' % name)).convert('RGB').resize((768, 768), Image.LANCZOS)).astype(float) / 255
         light = face.mean(-1, keepdims=True)
@@ -674,34 +594,40 @@ row = lambda *values: ';'.join(('%.1f' % (value * PIXELS)).rstrip('0').rstrip('.
 patch = noise(6, 40)
 grid = lambda paint: encode_paint(np.where(paint < 0.05, 0, np.clip(paint, 0, 1))[:257, :257])
 town_edge = old_town * free * (distance < 60)
-for bx, by, radius in buildings:
-    away = np.hypot(X - bx, Y - by)
-    free = free * smoothstep(away, radius * 1.05, radius * 1.05 + 5)
+for center, ax, ay, along, across in taken:
+    away = np.stack([X - center[0], Y - center[1]], -1)
+    away = np.maximum(np.abs(away @ ax) - along, np.abs(away @ ay) - across)
+    free = free * smoothstep(away, 1, 5)
+# Towers of the background: they are painted, and stay away from the road and from the other buildings.
+inland = smoothstep(from_sea, 34, 40) * smoothstep(distance, 60, 66) * (height < 9) * ~((X > 985) & (Y > 600)) * smoothstep(-X, -1360, -1340) * smoothstep(X, 30, 50) * smoothstep(Y, 30, 50) * smoothstep(-Y, -900, -880)
+downtown = np.exp(-((X - 700) / 330) ** 2 - ((Y - 330) / 170) ** 2)
 paints = {'Blossoms': np.maximum(promenade * smoothstep(patch, -0.6, -0.1), old_town * smoothstep(patch, 0.25, 0.6) * 0.8 * (distance < 48)) * free,
           'NightCedars': np.maximum(park, old_town * smoothstep(-patch, 0.25, 0.5) * 0.5) * free,
+          'OfficeTowers': inland * (0.25 + 0.5 * downtown), 'GlassTowers': inland * (0.05 + 0.75 * downtown), 'HomeTowers': inland * (0.6 - 0.4 * downtown),
           'NightBushes': np.maximum(old_town * 0.8 * smoothstep(-patch, -0.2, 0.3) * (distance < 40), promenade * 0.6) * free}
 sections = lambda start, end, sides: ['%d;%d;%d' % (lengths[start] * PIXELS, lengths[end] * PIXELS, side) for side in sides]
 result = {
-    'road': '\n'.join('%s;%.2f' % (row(*point), 0 if TUNNEL + 4 < i * 5 < PORT - 4 else 0.35) for i, point in enumerate(road[::5])), 'length': LENGTH * PIXELS,
-    'rails': '\n'.join(sections(0, at(150, 1235), [1, -1])),
+    'road': '\n'.join('%s;%.2f;%.3f' % (row(*point), 0 if TUNNEL + 4 < i * 5 < PORT - 4 else 0.35, widths[i * 5]) for i, point in enumerate(road[::5])), 'length': LENGTH * PIXELS,
+    'rails': '\n'.join(sections(0, CROSSING - 5, [1, -1]) + sections(CROSSING + 5, at(150, 1235), [1, -1])),
     'fences': '\n'.join(sections(at(150, 1235), COUNT, [1, -1])),
-    'main': {'size': SIZE * PIXELS, 'z': low * PIXELS, 'depth': (high - low) * PIXELS, 'resolution': CELLS,
-             'data': encode_terrain((height - low) / (high - low), layers, color)},
+    'main': {'size': SIZE * PIXELS, 'z': LOWEST * PIXELS, 'depth': (HIGHEST - LOWEST) * PIXELS, 'resolution': CELLS,
+             'data': encode_terrain((height - LOWEST) / (HIGHEST - LOWEST), layers, color)},
     'scatter': {name: grid(paint) for name, paint in paints.items()},
     'center': [CENTER[0] * PIXELS, CENTER[1] * PIXELS],
-    'lights': '\n'.join('%d;%d;%d;%s;%.2f;%d;%d;%d' % (round((x - CENTER[0]) * PIXELS), round((y - CENTER[1]) * PIXELS), round(z * PIXELS), hue, strength,
-                                                         max(4, round(width * PIXELS)), max(4, round(tall * PIXELS)), round(glow * PIXELS))
-                        for x, y, z, hue, strength, width, tall, glow in lights),
+    'narrow': '\n'.join('%d-%d' % (lengths[start] * PIXELS, lengths[end] * PIXELS) for start, end in NARROW),
+    'fixed_lights': {name: '\n'.join('%d;%d;%d;%s;%.2f;%d;%d;%d' % (
+        round(x * PIXELS), round(y * PIXELS), round(z * PIXELS), hue, strength, max(4, round(width * PIXELS)), max(4, round(tall * PIXELS)), round(glow * PIXELS))
+        for x, y, z, hue, strength, width, tall, glow in items) for name, items in fixed_lights.items()},
+    'railway': [*(round(float(v) * PIXELS, 1) for v in (*RAILS, road[RAILWAY, 2] + 9.1))],
+    'fixed_places': fixed_places, 'kit_lights': kit_lights, 'objects': placed,
     'wheel': [372 * PIXELS, 655 * PIXELS, 31 * PIXELS],
     'marks': {name: float(lengths[index] * PIXELS) for name, index in (
-        ('street', STREET), ('tunnel', TUNNEL), ('port', PORT), ('ramp', RAMP), ('bridge', BRIDGE), ('bridge_end', BRIDGE_END), ('old_town', OLD_TOWN))},
+        ('street', STREET), ('crossing', CROSSING), ('railway', RAILWAY), ('tunnel', TUNNEL), ('port', PORT), ('ramp', RAMP), ('bridge', BRIDGE), ('bridge_end', BRIDGE_END), ('old_town', OLD_TOWN))},
 }
 json.dump(result, open(os.path.join(HERE, 'data', 'neon.json'), 'w'))
 bend = np.abs(np.diff(np.unwrap(angles)))
 grade = np.diff(road[:, 2]) / 2
-print('%.0f m, tightest bend %.0f m, slope %.1f%% to %.1f%%, %d lights, %d KB' % (
-    LENGTH, 2 / bend.max(), grade.min() * 100, grade.max() * 100, len(lights), os.path.getsize(os.path.join(HERE, 'data', 'neon.json')) // 1024))
+print('%.0f m, tightest bend %.0f m, slope %.1f%% to %.1f%%, %d objects, %d KB' % (
+    LENGTH, 2 / bend.max(), grade.min() * 100, grade.max() * 100, sum(map(len, placed.values())), os.path.getsize(os.path.join(HERE, 'data', 'neon.json')) // 1024))
 print(result['marks'])
-if os.environ.get('PREVIEW'):
-    sign_picture.save(os.environ['PREVIEW'] + '-signs.jpg')
-    Image.open(io.BytesIO(MATERIALS['shops']['light'])).save(os.environ['PREVIEW'] + '-shops.jpg')
+print({name: len(items) for name, items in placed.items()})

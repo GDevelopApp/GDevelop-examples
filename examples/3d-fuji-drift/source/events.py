@@ -252,7 +252,7 @@ settings_events = [
 # ---------------------------------------------------------------- race
 
 
-def race_variables(name, key, *more, distant_shadows=14000):
+def race_variables(name, key, *more, distant_shadows=14000, is_city=False):
     """Variables of the scene of a track. The gears, the friction or the camera are settings of the behaviors of the car."""
     numbers = {'type': 'array', 'children': []}
     lap = [{'name': part, **copy.deepcopy(numbers)} for part in ('X', 'Y', 'Z', 'Angle', 'RotationX', 'RotationY')]
@@ -261,7 +261,7 @@ def race_variables(name, key, *more, distant_shadows=14000):
         variable('RoadDistance', 0), variable('PreviousRoadDistance', 0), variable('Speed', 0), variable('Paved', 0),
         variable('Wetness', 0), variable('DustAmount', 0), variable('ForestShade', 0), variable('Nitro', 2), variable('IsNitroUsed', False),
         variable('IsLapValid', False), variable('BestLap', 0), variable('IsNewBestLap', False), variable('BestDrift', 0), variable('DriftPoints', 0),
-        variable('FieldOfView', 64), variable('MustGoBackToRoad', False), variable('RoadSide', 0), variable('IsFast', False),
+        variable('FieldOfView', 64), variable('MustGoBackToRoad', False), variable('RoadSide', 0), variable('OffRoad', False), variable('IsCity', 1 if is_city else 0), variable('IsFast', False),
         {'name': 'RecordedLap', 'type': 'structure', 'children': lap}, {'name': 'GhostLap', 'type': 'structure', 'children': copy.deepcopy(lap)},
         variable('GhostJson', ''), variable('GhostFrame', 0),
         variable('DistantShadows', distant_shadows), *more,
@@ -347,14 +347,17 @@ race_events = [
             set_number('RoadDistance', '=', 'Road.DistanceAt(%s, %s)' % (CAR_X, CAR_Y)),
             set_number('RoadSide', '=', 'abs(Road.SideAt(%s, %s))' % (CAR_X, CAR_Y)),
             set_number('Speed', '=', 'Car.Physics3D::LinearVelocityLength() / 20 * 3.6'),
-            set_number('Paved', '=', 'Road.PavedAt(%s, %s)' % (CAR_X, CAR_Y)),
+            set_number('Paved', '=', 'max(IsCity, Road.PavedAt(%s, %s))' % (CAR_X, CAR_Y)),
             set_number('Wetness', '=', 'Road.WetnessAt(%s, %s)' % (CAR_X, CAR_Y)),
         ]),
+        comment('The road is not as wide everywhere.'),
+        event([], [set_flag('OffRoad', False)]),
+        event([is_number('RoadSide', '>', '135'), cond('Road3D::Road::IsOnRoad', 'Road', CAR_X, CAR_Y, '', inverted=True)], [set_flag('OffRoad', True)]),
         comment('Less dust on grass, asphalt and wet dirt, and none of its tracks.'),
         event([], [
             set_number('DustAmount', '=', '0.9 * (1 - 0.75 * max(Paved, Wetness))'),
         ]),
-        event([is_number('RoadSide', '>', '135')], [set_number('DustAmount', '=', '0.2')]),
+        event([is_flag('OffRoad')], [set_number('DustAmount', '=', '0.2')]),
         event([], [
             act('CarEffects3D::WheelDust::SetDustAmount', 'Car', 'WheelDust', 'DustAmount', '0.35 * DustAmount', ''),
             act('CarEffects3D::TireTracks::SetRollingOpacity', 'Car', 'TireTracks', '0.18 * (1 - Paved)', ''),
@@ -365,7 +368,7 @@ race_events = [
     ]),
     group('Slower off the road', [
         comment('Plants and soft ground slow the car down, above 25 km/h.'),
-        event([is_number('RoadSide', '>', '135'), is_number('Speed', '>', '25')], [
+        event([is_flag('OffRoad'), is_number('Speed', '>', '25')], [
             act('Physics3D::Physics3DBehavior::ApplyForceAtCenter', 'Car', 'Physics3D', '-Car.Physics3D::LinearVelocityX() * 32',
                 '-Car.Physics3D::LinearVelocityY() * 32', '0')]),
     ]),
@@ -536,7 +539,7 @@ north_shore_events = track_events('music-north-shore.m4a', [
             act('CameraDrops3D::CameraDrops::SetDirtAmount', 'CameraDrops', '0', ''),
             act('CameraDrops3D::CameraDrops::SetWind', 'CameraDrops', 'clamp(Speed / 130, 0, 1)', ''),
         ]),
-        event([is_number('RoadSide', '>', '135'), is_number('Speed', '>', '30')], [
+        event([is_flag('OffRoad'), is_number('Speed', '>', '30')], [
             act('CameraDrops3D::CameraDrops::SetDirtAmount', 'CameraDrops', 'Speed / 12', '')]),
     ]),
 ])
@@ -578,12 +581,14 @@ neon_bay_events = track_events('music-neon-bay.m4a', [
             act('CameraDrops3D::CameraDrops::SetWind', 'CameraDrops', 'clamp(Speed / 130, 0, 1)', ''),
             act('ModVolumeSoundCanal', '', '2', '=', '(0.1 + 0.9 * RainAmount) * 0.5 * SettingsDialog.NumberValue("Sounds")'),
         ]),
-        comment('Fewer drops and reflected lights for phones.'),
+        comment('Fewer drops, reflected lights and small things for phones.'),
         event([is_flag('IsFast'), ONCE], [
             act('Rain3D::Rain::SetDropCount', 'Rain', '2200', ''),
+            set_number('SmallThingsDistance', '=', '4500'),
             *[act('WetGround3D::WetGround::SetLightCount', name, 'WetGround', '6', '') for name in ('Road', 'Terrain')]]),
         event([is_flag('IsFast', False), ONCE], [
             act('Rain3D::Rain::SetDropCount', 'Rain', '5200', ''),
+            set_number('SmallThingsDistance', '=', '7000'),
             *[act('WetGround3D::WetGround::SetLightCount', name, 'WetGround', '12', '') for name in ('Road', 'Terrain')]]),
     ]),
     group('Lights of the car', [
@@ -595,11 +600,21 @@ neon_bay_events = track_events('music-neon-bay.m4a', [
             act('Scene3D::Base3DBehavior::SetRotationY', 'CarLights', 'Object3D', '=', 'Car.Object3D::RotationY()'),
         ]),
     ]),
+    group('Things of the street are only drawn near the camera', [
+        comment('There are hundreds of them: this keeps the game fast. Increase the distance to see them from farther.'),
+        event([AT_START], [act('ResetTimer', '', '"SmallThings"')]),
+        event([cond('CompareTimer', '', '"SmallThings"', '>', '0.25')], [act('ResetTimer', '', '"SmallThings"'), act('Montre', 'SmallThings', '')], [
+            event([cond('Distance', 'SmallThings', 'Car', 'SmallThingsDistance', '', inverted=True)], [act('Hide', 'SmallThings')]),
+        ]),
+    ]),
     group('Life in the city', [
         comment('The Ferris wheel turns. The second one is seen in the water, upside down.'),
         event([], [act('Scene3D::Base3DBehavior::SetRotationY', 'FerrisWheel', 'Object3D', '=', 'TimeFromStart() * 5')]),
         event([cond('Scene3D::Base3DBehavior::Z', 'FerrisWheel', 'Object3D', '<', '0')], [
             act('Scene3D::Base3DBehavior::SetRotationY', 'FerrisWheel', 'Object3D', '=', '-TimeFromStart() * 5')]),
+        comment('Trains go over the street, then over the sea. The second one goes the other way.'),
+        event([], [act('SetXY', 'Train', '=', 'Train.X()', '=', '%d + mod(Train.Start + TimeFromStart() * 460, %d)' % (neon_data['railway'][1], neon_data['railway'][2] - neon_data['railway'][1]))]),
+        event([cond('Angle', 'Train', '=', '180')], [act('SetXY', 'Train', '=', 'Train.X()', '=', '%d - Train.Y()' % (neon_data['railway'][1] + neon_data['railway'][2]))]),
         comment('The hologram of a carp swims over the street, and comes back.'),
         event([AT_START], [act('Create', '', 'HologramKoi', '0', '0', '""')]),
         event([], [

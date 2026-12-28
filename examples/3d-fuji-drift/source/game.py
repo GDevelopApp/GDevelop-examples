@@ -197,7 +197,8 @@ def folder_structure(content):
 def make_scene(content, color, layers, scene_events, variables=()):
     return {**copy.deepcopy(template['layouts'][0]), 'name': content.name, 'mangledName': content.name.replace(' ', '_32_'), 'title': '',
             **dict(zip('rvb', color)), 'objects': content.objects, 'instances': content.instances, 'layers': layers, 'events': scene_events,
-            'variables': list(variables), 'objectsGroups': [{'name': 'GrassObjects', 'objects': [{'name': o['name']} for o in content.objects if o['type'] == 'Terrain3D::TerrainGrass' or o['name'] in ('Foxtails', 'Shrubs') and content is MOMIJI_PASS]}] if content is not MENU else [],
+            'variables': list(variables), 'objectsGroups': [{'name': 'GrassObjects', 'objects': [{'name': o['name']} for o in content.objects if o['type'] == 'Terrain3D::TerrainGrass' or o['name'] in ('Foxtails', 'Shrubs') and content is MOMIJI_PASS]}] + ([{'name': 'SmallThings', 'objects': [{'name': object_name(model)} for folder in ('Street', 'Port', 'Signs', 'Old town') for model in city_folders[folder]
+                                            if model not in ('crane', 'cargo-ship', 'viaduct', 'footbridge') and not model.startswith('screen')]}] if content is NEON_BAY else []) if content is not MENU else [],
             'behaviorsSharedData': shared_data(content.objects + SHARED.objects),
             'objectsFolderStructure': folder_structure(content)}
 
@@ -206,7 +207,7 @@ project['layouts'] = [
     make_scene(MENU, (10, 32, 42), menu_layers, menu_events, menu_variables),
     make_scene(NORTH_SHORE, (150, 190, 230), [base_layer] + interface_layers, north_shore_events, race_variables('North Shore', 'NorthShore')),
     make_scene(MOMIJI_PASS, (222, 186, 184), [pass_layer] + interface_layers, momiji_pass_events, race_variables('Momiji Pass', 'MomijiPass')),
-    make_scene(NEON_BAY, (20, 16, 40), [night_layer] + interface_layers, neon_bay_events, race_variables('Neon Bay', 'NeonBay', variable('RainAmount', 1), variable('KoiDistance', 0), distant_shadows=0)),
+    make_scene(NEON_BAY, (20, 16, 40), [night_layer] + interface_layers, neon_bay_events, race_variables('Neon Bay', 'NeonBay', variable('RainAmount', 1), variable('KoiDistance', 0), variable('SmallThingsDistance', 7000), distant_shadows=0, is_city=True)),
 ]
 project['firstLayout'] = MENU.name
 project['objects'], project['objectsFolderStructure'] = SHARED.objects, folder_structure(SHARED)

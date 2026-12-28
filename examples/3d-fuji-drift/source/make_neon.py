@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes Neon Bay: its map (data/neon.json), and the models and textures of the city, the bridge and the tunnel.
 
-Only needed to change them: python3 source/make_neon.py <folder of the GDevelop-assets repository>
+Only needed to change them: FACADES=<folder of the pictures made by render_neon_facades.py> python3 source/make_neon.py <folder of the GDevelop-assets repository>
 Lengths are in meters here, and in pixels (20 by meter) in the map. X goes east, Y goes south, Z goes up from the sea.
 """
 import io
@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+import zlib
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -54,6 +55,16 @@ angles = np.arctan2(direction[:, 1], direction[:, 0])
 at = lambda x, y: int(np.hypot(road[:, 0] - x, road[:, 1] - y).argmin())
 SEAFRONT, STREET, TUNNEL, PORT, RAMP, BRIDGE, BRIDGE_END, OLD_TOWN = (
     at(306, 880), at(430, 466), at(890, 449), at(1101, 645), at(1165, 1060), at(1010, 1196), at(345, 1192), at(170, 1233))
+CROSSING, RAILWAY = STREET + 88, STREET + 142
+# The width of the road, for a normal width of 1: large along the sea, a boulevard until the crossing, large in the port, narrow in the old town.
+HALF_WIDTH = 5.9
+WIDTHS_ALONG = [(0, 1.55), (STREET - 20, 1.55), (STREET + 12, 2), (CROSSING + 12, 2), (CROSSING + 42, 1.1), (TUNNEL - 6, 1), (PORT + 6, 1), (PORT + 36, 1.75),
+                (RAMP - 34, 1.75), (RAMP + 6, 1.25), (OLD_TOWN, 1.25), (OLD_TOWN + 24, 0.88), (COUNT - 34, 0.88), (COUNT, 1.55)]
+widths = ndimage.gaussian_filter1d(np.interp(np.arange(COUNT), *zip(*WIDTHS_ALONG)), 5, mode='wrap')
+half_width = widths * HALF_WIDTH
+is_wide = widths > 1.42  # 4 lanes instead of 2.
+turns = np.flatnonzero(np.diff(is_wide.astype(int)))
+NARROW = [(a, b) for a, b in zip(turns[:-1], turns[1:]) if not is_wide[(a + b) // 2]]
 is_elevated = (np.arange(COUNT) >= RAMP) & (np.arange(COUNT) <= OLD_TOWN)
 
 
@@ -61,6 +72,11 @@ def beside(index, side, along=0):
     """A position beside the road: `side` is positive on its right."""
     index %= COUNT
     return road[index, :2] + right[index] * side + direction[index] * along
+
+
+def edge(index, side, along=0):
+    """The same, where the road is wider or narrower: the distance to its border is kept."""
+    return beside(index, side + math.copysign(half_width[index % COUNT] - HALF_WIDTH, side) if side else 0, along)
 
 
 def road_distance_of(x, y):
@@ -97,11 +113,12 @@ for index in np.flatnonzero(ground_index)[::4]:
 height = (total + LAND * 0.02) / (weights + 0.02)
 hills = smoothstep(-X, -95, 20) * 46 + smoothstep(Y, 1240, 1400) * smoothstep(-X, -260, -60) * 40
 height += hills * smoothstep(distance, 16, 80) * (1 + 0.4 * noise(9, 4))
-under = 1 - smoothstep(distance, 9, 18)
+near = distance - (half_width[nearest_index] - HALF_WIDTH)  # As if the road had its normal width.
+under = 1 - smoothstep(near, 9, 18)
 on_ground = ground_index[nearest_index]
 height = np.where(on_ground, height * (1 - under) + (road[nearest_index, 2] - 0.35) * under, height)
 height = np.where(from_sea < 5, FLOOR, height)
-low, high = height.min() - 0.1, height.max() + 0.1
+LOWEST, HIGHEST = height.min() - 0.1, height.max() + 0.1
 
 old_town = smoothstep(-X, -330, -270) * smoothstep(Y, 860, 900)
 park = smoothstep(hills, 1, 7)
@@ -111,7 +128,7 @@ layers[0] = 255 - layers[1]
 color = np.full((4,) + X.shape, 255.0)
 color[3] = 0
 half = lambda grid: grid[::1, ::1][:257, :257]
-free = smoothstep(distance, 13, 17) * smoothstep(from_sea, 9, 14)
+free = smoothstep(near, 13, 17) * smoothstep(from_sea, 9, 14)
 promenade = (1 - smoothstep(np.abs(X - 322), 4, 9)) * smoothstep(Y, 610, 660) * smoothstep(-Y, -1020, -960)
 
 # ---------------------------------------------------------------- textures
@@ -129,11 +146,11 @@ def encoded(image, quality=82):
 
 
 def facade(kind):
-    """8 windows and 8 floors, some of them lighted: the picture of the wall, and the one of its lights."""
-    seeds = np.random.default_rng({'office': 1, 'flats': 2, 'glass': 3, 'machiya': 4}[kind])
+    """For the skyline, far behind: 8 windows and 8 floors, some of them lighted. The picture of the wall, and the one of its lights."""
+    seeds = np.random.default_rng({'office': 1, 'flats': 2, 'glass': 3}[kind])
     size = 768
     cell = size // 8
-    walls = {'office': (58, 60, 70), 'flats': (74, 68, 70), 'glass': (22, 28, 40), 'machiya': (50, 36, 27)}
+    walls = {'office': (58, 60, 70), 'flats': (74, 68, 70), 'glass': (22, 28, 40)}
     wall, light = Image.new('RGB', (size, size), walls[kind]), Image.new('RGB', (size, size))
     draw, glow = ImageDraw.Draw(wall), ImageDraw.Draw(light)
     for row in range(8):
@@ -142,15 +159,15 @@ def facade(kind):
         for column in range(8):
             x, y = column * cell, row * cell
             boxes = {'office': [(4, 24, cell - 4, 76)], 'glass': [(3, 5, cell - 3, cell - 5)],
-                     'flats': [(10, 26, 52, 80), (62, 26, 86, 60)], 'machiya': [(6, 14, cell - 6, 84)]}[kind]
-            is_lit = seeds.uniform() < (busy if kind != 'machiya' else 0.7)
+                     'flats': [(10, 26, 52, 80), (62, 26, 86, 60)]}[kind]
+            is_lit = seeds.uniform() < busy
             for box in boxes:
                 area = (x + box[0], y + box[1], x + box[2], y + box[3])
                 draw.rectangle(area, fill=(14, 18, 28))
                 if not is_lit and seeds.uniform() < 0.92:
                     continue
                 hue = np.array(tone if kind == 'office' else (WARM, WARM, AMBER, COOL, WHITE)[seeds.integers(5)] if kind == 'flats'
-                               else (COOL, CYAN, WARM, VIOLET)[seeds.choice(4, p=[0.5, 0.12, 0.3, 0.08])] if kind == 'glass' else (255, 176, 92), float)
+                               else (COOL, CYAN, WARM, VIOLET)[seeds.choice(4, p=[0.5, 0.12, 0.3, 0.08])], float)
                 strength = seeds.uniform(0.35, 1) if kind != 'glass' else seeds.uniform(0.15, 0.8)
                 for step in range(area[1], area[3]):
                     fade = 1 - 0.55 * (step - area[1]) / (area[3] - area[1])
@@ -162,13 +179,6 @@ def facade(kind):
                 draw.rectangle((x, y + 80, x + cell, y + 88), fill=(96, 92, 92))
                 draw.rectangle((x, y + 88, x + cell, y + cell), fill=(40, 38, 42))
                 glow.rectangle((x, y + 80, x + cell, y + cell), fill=(3, 3, 3))
-            if kind == 'machiya':
-                for bar in range(6, cell - 5, 12):
-                    draw.line((x + bar, y + 14, x + bar, y + 84), fill=(34, 22, 15), width=5)
-                    glow.line((x + bar, y + 14, x + bar, y + 84), fill=(0, 0, 0), width=5)
-                for bar in (14, 48, 84):
-                    draw.line((x, y + bar, x + cell, y + bar), fill=(34, 22, 15), width=5)
-                    glow.line((x, y + bar, x + cell, y + bar), fill=(0, 0, 0), width=5)
         if kind == 'office':
             draw.line((0, row * cell + 86, size, row * cell + 86), fill=(84, 86, 98), width=4)
     grain = np.asarray(wall).astype(float) * (1 + blur(seeds.standard_normal((size, size)), (9, 1.2), mode='wrap')[..., None] * 0.5)
@@ -357,7 +367,7 @@ def sign_atlas():
 
 
 CONTAINERS = [(150, 34, 26), (24, 62, 118), (188, 92, 20), (22, 92, 74), (132, 134, 140), (112, 24, 56), (28, 102, 134), (196, 160, 40)]
-BRANDS = ['KAIUN', 'NEON LINE', '湾岸物流', 'TOKAI', 'BLUE KOI', '鶴丸', 'MINATO', 'OCEAN 9']
+BRANDS = ['KAIUN', 'NEON LINE', '湾岸物流', 'AOBA LINE', 'BLUE KOI', '鶴丸', 'MINATO', 'OCEAN 9']
 
 
 def container_pictures():
@@ -485,21 +495,26 @@ class Model:
             flipped = (np.cross(b - a, c - a) * turn(normals)[indices[:, 0]]).sum(1) < 0
             indices[flipped] = indices[flipped][:, [0, 2, 1]]
             count += len(indices)
-            attributes = {'POSITION': add_accessor(positions, 'VEC3', min=positions.min(0).tolist(), max=positions.max(0).tolist()),
-                          'NORMAL': add_accessor(padded(np.round(turn(normals) * 127), 0), 'VEC3', 5120, normalized=True), 'TEXCOORD_0': add_accessor(np.concatenate(uvs), 'VEC2'),
-                          'COLOR_0': add_accessor(padded(np.round(np.concatenate(shades).clip(0, 1) * 255), 255), 'VEC4', 5121, normalized=True)}
+            look = materials[material_name]
+            attributes = {'POSITION': add_accessor(positions, 'VEC3', min=positions.min(0).tolist(), max=positions.max(0).tolist()), 'TEXCOORD_0': add_accessor(np.concatenate(uvs), 'VEC2')}
+            if look.get('unlit'):  # Colors over 1 are brighter than white, normals are not used.
+                attributes['COLOR_0'] = add_accessor(padded(np.concatenate(shades), 1), 'VEC4')
+            else:
+                attributes.update(NORMAL=add_accessor(padded(np.round(turn(normals) * 127), 0), 'VEC3', 5120, normalized=True),
+                                  COLOR_0=add_accessor(padded(np.round(np.concatenate(shades).clip(0, 1) * 255), 255), 'VEC4', 5121, normalized=True))
             primitive = {'attributes': attributes, 'indices': add_accessor(indices.ravel(), 'SCALAR', 5125, 34963), 'material': len(used)}
             if extra and material_name in extra:
                 primitive['targets'] = [{'POSITION': add_accessor(turn(t).astype('f4'), 'VEC3', min=turn(t).min(0).tolist(), max=turn(t).max(0).tolist())}
                                         for t in extra[material_name]]
             primitives.append(primitive)
-            look = materials[material_name]
             data = {'name': material_name, 'pbrMetallicRoughness': {'metallicFactor': look.get('metal', 0), 'roughnessFactor': look.get('rough', 0.7)}}
             if 'image' in look:
                 data['pbrMetallicRoughness']['baseColorTexture'] = add_texture(look['image'])
             if 'light' in look:
                 data.update(emissiveTexture=add_texture(look['light']), emissiveFactor=[1, 1, 1],
                             extensions={'KHR_materials_emissive_strength': {'emissiveStrength': look.get('strength', 1)}})
+            if look.get('unlit'):
+                data['extensions'] = {'KHR_materials_unlit': {}}
             if 'color' in look:
                 data['pbrMetallicRoughness']['baseColorFactor'] = look['color']
             if look.get('blend'):
@@ -510,7 +525,7 @@ class Model:
         mesh = {'primitives': primitives}
         gltf = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0, 'name': name}], 'meshes': [mesh],
                 'materials': used, 'accessors': accessors, 'bufferViews': views,
-                'extensionsUsed': ['EXT_texture_webp', 'KHR_materials_emissive_strength', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization']}
+                'extensionsUsed': ['EXT_texture_webp', 'KHR_materials_emissive_strength', 'KHR_materials_unlit', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization']}
         if images:
             gltf.update(images=images, samplers=[{'wrapS': 10497, 'wrapT': 10497, 'magFilter': 9729, 'minFilter': 9987}],
                         textures=[{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': i}}} for i in range(len(images))])

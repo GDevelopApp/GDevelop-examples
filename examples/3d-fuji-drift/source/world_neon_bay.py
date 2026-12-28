@@ -20,8 +20,8 @@ add_custom('Landscape', 'Sea', 'Water3D::Water3D', {
 place('Sea', CENTER_X - 60000, CENTER_Y - 60000, -20, size=(120000, 120000, 20))
 add_custom('Landscape', 'Road', 'Road3D::Road', {
     'Points': neon_data['road'], 'IsLoop': True, 'FollowGround': False, 'SegmentLength': 40, 'RoadWidth': 236, 'EdgeSoftness': 4, 'EdgeDrop': 3,
-    'TrackOffset': 17, 'RutDepth': 0, 'TrackVisibility': 0, 'Texture': resource('road-city.webp'), 'NormalMap': resource('road-pass-normal.webp'),
-    'TextureSize': 236, 'ImageLayout': 'Across', 'Color': '236;240;255', 'PavedSections': '0-%d' % (neon_data['length'] + 200),
+    'TrackOffset': 17, 'RutDepth': 0, 'TrackVisibility': 0, 'Texture': resource('road-boulevard.webp'), 'NormalMap': resource('road-pass-normal.webp'),
+    'TextureSize': 236, 'ImageLayout': 'Across', 'Color': '236;240;255', 'PavedSections': neon_data['narrow'],  # 2 lanes there, 4 lanes elsewhere.
     'PavedTexture': resource('road-city.webp'), 'PavedColor': '236;240;255', 'Wetness': 1, 'Puddles': 0.5}, [physics(friction=1.2), wet_ground()])
 place('Road', 0, 0, 0, size=(1000, 1000, 100))
 add_custom('Landscape', 'Guardrail', 'Road3D::RoadBarrier', {
@@ -37,8 +37,42 @@ place('WoodenFence', 0, 0, 0, size=(1000, 1000, 100))
 # ---------------------------------------------------------------- the city. Its lights are reflected by the ground.
 reflected = lambda **options: {
     'name': 'ReflectedLights', 'type': 'WetGround3D::ReflectedLights', 'Color': '255;200;120', 'Intensity': 1, 'Width': 20, 'Height': 40, 'Glow': 0, 'Lights': '', **options}
-add_model('City', 'City', 'neon-city.glb', scale=METER, behaviors=[reflected(Lights=neon_data['lights'])], material='KeepOriginal', shadow=False)
-place('City', CENTER_X, CENTER_Y, 0)
+city_folders = {
+    'Buildings': ['konbini', 'ramen', 'arcade', 'books', 'cafe', 'boutique', 'drugstore', 'sushi', 'karaoke', 'electronics', 'round-building', 'radio-tower'],
+    'Towers': ['tower-offices', 'tower-glass', 'tower-hotel', 'tower-flats', 'tower-crown'],
+    'Old town': ['house-0', 'house-1', 'house-2', 'string-of-lanterns'],
+    'Port': ['containers-low', 'containers-high', 'containers-long', 'containers-mixed', 'containers-pair', 'crane', 'port-mast', 'cargo-ship'],
+    'Street': ['street-lamp-warm', 'street-lamp-white', 'street-lamp-cool', 'traffic-light', 'vending-machines', 'walkers-0', 'walkers-1', 'walkers-2', 'string-of-lights',
+               'footbridge', 'crosswalk', 'road-sign-0', 'road-sign-1', 'viaduct'],
+    'Signs': ['screen-%d' % number for number in range(4)] + ['neon-sign-%d' % number for number in range(8)],
+    'Fixed parts of the city': ['quay', 'bridge', 'tunnel', 'barrier-lights']}
+object_name = lambda model: ''.join(word.capitalize() for word in model.split('-'))
+for folder, models in city_folders.items():
+    for model in models:
+        lights = neon_data['fixed_lights'].get(model) or neon_data['kit_lights'].get(model)
+        add_model(folder, object_name(model), 'bay-%s.glb' % model, scale=METER, behaviors=[reflected(Lights=lights)] if lights else [], material='KeepOriginal', shadow=False)
+        if folder.startswith('Fixed'):
+            place(object_name(model), *neon_data['fixed_places'][model], 0)
+        # Everything can be moved and turned in the editor: its lights follow it.
+        for x, y, z, angle in neon_data['objects'].get(model, []):
+            place(object_name(model), x, y, z, angle, locked=False)
+add_model('City', 'Train', 'bay-train.glb', scale=METER, behaviors=[reflected(Lights=neon_data['kit_lights']['train'])], material='KeepOriginal', shadow=False)
+current.objects[-1]['variables'] = [{'name': 'Start', 'type': 'number', 'value': 0}]
+rail_x, rail_start, rail_end, rail_z = neon_data['railway']
+for side in (-1, 1):  # One on each track.
+    place('Train', rail_x + side * 38, rail_start, rail_z, 0 if side > 0 else 180)
+    current.instances[-1]['initialVariables'] = [{'name': 'Start', 'type': 'number', 'value': 0 if side > 0 else 13000}]
+
+# The towers of the background are painted on the ground with the brush of scattered models. They keep away from the other buildings.
+buildings = [object_name(model) for folder in ('Buildings', 'Towers') for model in city_folders[folder]]
+for name, model, density, smallest, largest in (('OfficeTowers', 'tower-offices', 0.016, 0.4, 1.2), ('GlassTowers', 'tower-glass', 0.014, 0.5, 1.35), ('HomeTowers', 'tower-flats', 0.018, 0.4, 1)):
+    add_custom('City', name, 'Terrain3D::ScatteredModels', {
+        'Model': resource('bay-%s.glb' % model, 'model3D'), 'ModelUpAxis': 'Y', 'ModelAnchor': 'ModelOrigin', 'ScaleFactor': METER, 'Size': 0,
+        'MinScale': smallest, 'MaxScale': largest, 'RandomRotation': False, 'RandomTint': '255;255;255', 'Density': density, 'Seed': 4 + len(name), 'Coverage': 'Painted',
+        'GroundLayer': '0', 'MaxSlope': 60, 'ClearedObjects': ', '.join(['Road', 'Viaduct'] + buildings), 'ClearedMargin': 280, 'MinGroundZ': 0, 'MaxGroundZ': 100000,
+        'TrunkCollisions': False, 'TrunkDiameter': 16, 'DrawDistance': 40000, 'FadeLength': 0, 'ThinningLength': 0, 'FarModel': '', 'FarModelDistance': 0, 'TransitionLength': 0,
+        'WindStrength': 0, 'LeafTranslucency': 0, 'CastShadow': False, 'ReceiveShadow': False, 'Edits': '', 'PaintData': neon_data['scatter'][name]})
+    place(name, 0, 0, 0, size=(data['size'], data['size'], 200))
 add_model('City', 'Skyline', 'neon-skyline.glb', scale=METER, material='KeepOriginal', shadow=False)
 place('Skyline', CENTER_X, CENTER_Y, 0)
 wheel_x, wheel_y, wheel_z = neon_data['wheel']
