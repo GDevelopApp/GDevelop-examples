@@ -15,7 +15,10 @@ const { loadGDevelopCoreAndExtensions } = require('./lib/GDevelopCoreLoader');
 const allLicenses = require('./lib/licenses.json');
 const args = require('minimist')(process.argv.slice(2));
 const { loadSerializedProject } = require('./lib/LocalProjectOpener');
-const { writeProjectJSONFile } = require('./lib/LocalProjectWriter');
+const {
+  serializeToJSON,
+  writeProjectJSONFile,
+} = require('./lib/LocalProjectWriter');
 const { getExampleGDevelopVersion } = require('./lib/ExampleGDevelopVersion');
 const {
   loadThemeSlotsVocabulary,
@@ -592,7 +595,7 @@ const extractExamples = async (
           license: fileWithMetadata.license,
           projectFileUrl: getResourceUrl(fileWithMetadata.path),
           gdevelopVersion: getExampleGDevelopVersion(
-            projectObject,
+            JSON.parse(serializeToJSON(gd, project)),
             usedExtensions.map(
               (exampleUsedExtension) => exampleUsedExtension.name
             )
